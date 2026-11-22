@@ -134,7 +134,8 @@ export function AppLockGate({ lock, labels, logo, signOut, children }: AppLockGa
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         hiddenAt = Date.now()
-        if (config.graceSeconds <= 0) lock.lock()
+        // Recarga da página não é ir ao segundo plano (ver `isUnloading`).
+        if (config.graceSeconds <= 0 && !lock.isUnloading()) lock.lock()
       } else if (hiddenAt !== null) {
         if (Date.now() - hiddenAt >= config.graceSeconds * 1000) lock.lock()
         hiddenAt = null

@@ -44,6 +44,7 @@ tarefa toca:
 | [docs/indice-produtos.md](docs/indice-produtos.md) | Qualquer coisa em `src/features/products/`: lista/planilha, ficha e seções do formulário, importação da coleção, lotes, estoque, etiquetas, cartão, exportação Nuvemshop/Shopify |
 | [docs/indice-src.md](docs/indice-src.md) | `src/` fora de Produtos: casca do app, autenticação e trava por PIN, categorias, vendas, clientes, caixa, fornecedores, documentos, precificação, estatísticas, painel, empresa, lixeira, componentes, `lib/`, raiz do repositório |
 | [docs/indice-supabase.md](docs/indice-supabase.md) | Migrations (com o estado de cada uma), como aplicar, tabelas do catálogo que a loja usa, Storage e Edge Functions |
+| [docs/PLANO-CATEGORIAS-AUTOMATICAS-NUVEMSHOP-SHOPIFY.md](docs/PLANO-CATEGORIAS-AUTOMATICAS-NUVEMSHOP-SHOPIFY.md) | Ideia futura (não implementada): levar categorias automáticas (Localização, Tempo Geológico, Tabela Periódica) para Nuvemshop/Shopify |
 | `../docs/indice-compartilhados.md` (repo pai) | Qualquer arquivo idêntico ao do catálogo (lista `SHARED` de `../scripts/shared-ui.mjs`): o que faz e quem usa em cada app |
 
 ## 2. Regra-mestra: o que é copiado do catálogo pessoal, e como
@@ -173,8 +174,9 @@ novo ao voltar do segundo plano depois do tempo escolhido (Sempre / 1 / 5 /
 15 min). Guarda só hash PBKDF2 + salt no `localStorage` (`tt_loja_app_lock`),
 nunca o PIN; independente da trava do catálogo no mesmo navegador. 4 a 8
 dígitos. `AppLockGate` envolve o `<Outlet/>` de `features/auth/RequireAuth.tsx`
-(o login fica fora). "Esqueci o PIN" desliga a trava neste dispositivo e
-encerra a sessão. Os arquivos `lib/pinHash.ts`, `lib/appLock.ts`,
+(o login fica fora). Recarregar a página na mesma aba não pede o PIN de novo
+(marcador em `sessionStorage`); aba nova ou app reaberto pedem. "Esqueci o
+PIN" desliga a trava neste dispositivo e encerra a sessão. Os arquivos `lib/pinHash.ts`, `lib/appLock.ts`,
 `components/PinPad.tsx`, `PinLockScreen.tsx` e `PinSetupDialog.tsx` são
 COMPARTILHADOS (lista acima); aqui ficam só a instância e os textos em PT
 (`features/settings/appLock.ts`). Detalhes em `../docs/indice-src.md`, seção

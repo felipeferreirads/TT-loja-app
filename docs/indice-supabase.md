@@ -19,8 +19,8 @@ catálogo compartilhadas. Toda tabela do dono tem `owner_id` + RLS + `FORCE RLS`
 
 ## Migrations
 
-Estado conferido em 20/11/2026: aplicadas até a 0040; **0041 e 0042 ainda não
-aplicadas** (o código já grava as colunas e lê as tabelas novas).
+Estado conferido em 22/11/2026: aplicadas até a 0042 (a 0041 e a 0042 foram
+aplicadas nesta data; até então a tela de produtos retornava erro 400).
 
 | Nº | Assunto |
 |---|---|
@@ -60,8 +60,8 @@ aplicadas** (o código já grava as colunas e lê as tabelas novas).
 | 0037 | Valores do documento separados (produtos, frete, impostos) |
 | 0038, 0039 | Documentos na tabela COMPARTILHADA `documents`; remove `store_documents` |
 | 0040 | Custo em US$ e câmbio (`cost_usd`, `cost_exchange_rate`, `cost_exchange_rate_manual`) |
-| 0041 | Paridade: atributos do tipo "Outro", fornecedor em texto/loja do fornecedor, preço bruto, tempo geológico e idade do fóssil, papel/principal dos minerais, integridade/dimensões por espécie, data aproximada na procedência — **pendente** |
-| 0042 | Categorias (`store_categories`, `store_product_categories`) — **pendente** |
+| 0041 | Paridade: atributos do tipo "Outro", fornecedor em texto/loja do fornecedor, preço bruto, tempo geológico e idade do fóssil, papel/principal dos minerais, integridade/dimensões por espécie, data aproximada na procedência — aplicada em 22/11/2026 via `pg` |
+| 0042 | Categorias (`store_categories`, `store_product_categories`) — aplicada em 22/11/2026 via `pg` |
 
 ## Tabelas do catálogo que a loja usa
 

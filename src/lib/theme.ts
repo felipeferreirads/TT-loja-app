@@ -54,12 +54,69 @@ const VALID = new Set(
   THEME_FAMILIES.flatMap((f) => [themeValue(f.key, 'light'), themeValue(f.key, 'dark')]),
 )
 
+const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'
+const FOLLOW_SYSTEM_STORAGE_KEY = 'tt_loja_follow_system_theme'
+const FOLLOW_SYSTEM_EVENT = 'tt:loja-follow-system-theme'
+
+/** O sistema/navegador está no modo escuro? */
+export function systemPrefersDark(): boolean {
+  return typeof window !== 'undefined' && (window.matchMedia?.(SYSTEM_DARK_QUERY).matches ?? false)
+}
+
+/** Preferência POR DISPOSITIVO: usar a variante clara/escura do tema conforme o sistema. */
+export function getFollowSystemTheme(): boolean {
+  try {
+    return localStorage.getItem(FOLLOW_SYSTEM_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+/** Tema efetivamente pintado: o escolhido, ou a variante do sistema quando "seguir o sistema" está ligado. */
+export function resolveTheme(theme: string): string {
+  if (!getFollowSystemTheme()) return theme
+  const { family } = parseTheme(theme)
+  return themeValue(family, systemPrefersDark() ? 'dark' : 'light')
+}
+
+/** Aplica no DOM. O que fica salvo é a ESCOLHA do usuário; com "seguir o sistema" só o `data-theme` aplicado muda. */
 export function applyTheme(theme: string): void {
-  document.documentElement.dataset.theme = theme
+  document.documentElement.dataset.theme = resolveTheme(theme)
   try {
     localStorage.setItem(STORAGE_KEY, theme)
   } catch {
     // Storage indisponível — só perde o cache do próximo boot.
+  }
+}
+
+export function setFollowSystemTheme(on: boolean): void {
+  try {
+    localStorage.setItem(FOLLOW_SYSTEM_STORAGE_KEY, String(on))
+  } catch {
+    // Storage indisponível — a preferência só não persiste.
+  }
+  applyTheme(getStoredTheme())
+  window.dispatchEvent(new Event(FOLLOW_SYSTEM_EVENT))
+}
+
+/** Reaplica o tema quando o sistema troca entre claro e escuro (só tem efeito com "seguir o sistema" ligado). */
+export function installSystemThemeListener(): void {
+  window.matchMedia?.(SYSTEM_DARK_QUERY).addEventListener('change', () => {
+    if (getFollowSystemTheme()) {
+      applyTheme(getStoredTheme())
+      window.dispatchEvent(new Event(FOLLOW_SYSTEM_EVENT))
+    }
+  })
+}
+
+/** Assinatura para `useSyncExternalStore`: muda quando a preferência ou o modo do sistema mudam. */
+export function subscribeSystemTheme(callback: () => void): () => void {
+  const mq = window.matchMedia?.(SYSTEM_DARK_QUERY)
+  window.addEventListener(FOLLOW_SYSTEM_EVENT, callback)
+  mq?.addEventListener('change', callback)
+  return () => {
+    window.removeEventListener(FOLLOW_SYSTEM_EVENT, callback)
+    mq?.removeEventListener('change', callback)
   }
 }
 

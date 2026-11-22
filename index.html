@@ -10,6 +10,11 @@
       (function () {
         try {
           var t = localStorage.getItem('tt_loja_theme')
+          // "Seguir o sistema" (por dispositivo): mesma regra de resolveTheme() em src/lib/theme.ts.
+          if (t && localStorage.getItem('tt_loja_follow_system_theme') === 'true' && window.matchMedia) {
+            var m = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+            t = t === 'dark' || t === 'light' ? m : t.replace(/_(dark|light)$/, '_' + m)
+          }
           if (t) document.documentElement.dataset.theme = t
           var a = localStorage.getItem('tt_loja_accent_only')
           if (a === null || a === 'true') document.documentElement.setAttribute('data-accent-only', 'true')
@@ -21,6 +26,11 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/pwa-192.png" />
     <meta name="theme-color" content="#1c1917" />
+    <!-- O app tem temas claros e escuros próprios: avisa o navegador para não
+         escurecer a página por conta própria (modo escuro forçado), que
+         avermelha o âmbar e apaga imagens. O `color-scheme` de cada tema fica
+         em src/themes.css. -->
+    <meta name="color-scheme" content="dark light" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

@@ -40,14 +40,16 @@ export function ProductCard({
         selection?.selected ? 'border-amber-500 ring-1 ring-amber-500' : 'border-stone-800 hover:border-stone-600'
       }`}
     >
-      <div className="relative flex aspect-square w-full items-center justify-center bg-stone-900">
+      {/* `@container`: o selo de lote mede a fonte pela largura do PRÓPRIO cartão (`cqw`),
+          com piso e teto, para ficar proporcional à foto em qualquer densidade de grade. */}
+      <div className="@container relative flex aspect-square w-full items-center justify-center bg-stone-900">
         {coverUrl ? (
           <img src={coverUrl} alt={product.name} loading="lazy" draggable={false} className="h-full w-full object-cover" />
         ) : (
           <PhotoIcon className="h-8 w-8 text-stone-700" />
         )}
         {product.lot_suffix && (
-          <span className="absolute top-1 left-1 rounded bg-black/60 px-1.5 py-0.5 font-mono text-[10px] text-amber-400">
+          <span className="absolute top-[clamp(3px,3cqw,6px)] left-[clamp(3px,3cqw,6px)] max-w-[60cqw] truncate rounded bg-black/60 px-[0.45em] py-[0.3em] font-mono text-[clamp(8px,6.5cqw,11px)] leading-none text-amber-400">
             #{product.lot_suffix}
           </span>
         )}

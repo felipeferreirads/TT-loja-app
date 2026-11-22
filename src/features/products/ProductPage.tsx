@@ -6,7 +6,7 @@ import {
   fetchProductChildren,
   createProduct,
   updateProduct,
-  uploadProductMedia,
+  uploadProductMediaMany,
   fetchFossilSpecies,
   addFossilSpecies,
   updateFossilSpecies,
@@ -347,7 +347,7 @@ function ProductPageContent() {
         // Com etiqueta reservada, o uuid é o já escaneado, não um sorteado.
         const newId = reservedId ?? crypto.randomUUID()
         const created = await createProduct({ ...input, id: newId })
-        for (const file of pendingFiles) await uploadProductMedia(newId, file)
+        await uploadProductMediaMany(newId, pendingFiles)
         for (const [i, youtubeId] of pendingYoutube.entries()) {
           await addYoutubeVideo(newId, youtubeId, null, i)
         }

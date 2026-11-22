@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase'
-import { uploadMedia, removeMedia, buildMediaPath, mediaSignedUrls } from '../../lib/r2Storage'
+import { uploadMedia, uploadMediaMany, removeMedia, buildMediaPath, mediaSignedUrls } from '../../lib/r2Storage'
 import { markProductsChanged } from './productsCache'
 import type {
   StoreMediaBucket,
@@ -270,6 +270,42 @@ export async function uploadProductMedia(productId: string, file: File): Promise
   if (error) {
     // Linha não gravou: o arquivo já subido viraria lixo órfão no bucket.
     await removeMedia('store', [path]).catch(() => {})
+    throw error
+  }
+  markProductsChanged({ covers: true })
+  return data
+}
+
+/** Versão em lote de `uploadProductMedia`: uma assinatura para todos os arquivos,
+ *  envio em paralelo e um único INSERT das linhas (ordem dos arquivos mantida).
+ *  Tudo ou nada: se algo falhar, os arquivos já enviados são removidos. */
+export async function uploadProductMediaMany(productId: string, files: File[]): Promise<StoreProductMedia[]> {
+  if (files.length === 0) return []
+  if (files.length === 1) return [await uploadProductMedia(productId, files[0])]
+  const { data: userData } = await supabase.auth.getUser()
+  const ownerId = userData.user?.id
+  if (!ownerId) throw new Error('Sessão expirada.')
+
+  const items = files.map((file) => ({
+    file,
+    path: buildMediaPath(ownerId, 'products', productId, file.name),
+    contentType: file.type || undefined,
+  }))
+  await uploadMediaMany('store', items)
+
+  const { data, error } = await supabase
+    .from('store_product_media')
+    .insert(
+      items.map((i) => ({
+        product_id: productId,
+        kind: i.file.type.startsWith('video/') ? 'video' : 'image',
+        bucket: 'store' as const,
+        storage_path: i.path,
+      })),
+    )
+    .select()
+  if (error) {
+    await removeMedia('store', items.map((i) => i.path)).catch(() => {})
     throw error
   }
   markProductsChanged({ covers: true })

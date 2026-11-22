@@ -12,7 +12,7 @@ estoque, etiquetas, exportação para e-commerce. Regras de arquitetura
   embute etiquetas, minerais, rochas e categorias (`category_ids`, 0042);
   `normalizeProduct` preenche as listas vazias. `createProduct` aceita `id`
   (gerado no cliente ou o uuid do espécime importado). `saveProvenance` apaga e
-  regrava a lista inteira. Mídia vai para o R2 (`lib/r2Storage.ts`); linha com
+  regrava a lista inteira. Mídia vai para o R2 (`lib/r2Storage.ts`; vários arquivos de uma vez por `uploadProductMediaMany` em `products/api.ts`); linha com
   `bucket: 'media'` aponta para o arquivo do catálogo e nunca é apagada de lá.
 - `productsCache.ts` — chaves `['products']` e `['product-cover-urls']` e
   `markProductsChanged()`: toda gravação em produto, tabela satélite, estoque ou
@@ -143,7 +143,10 @@ estoque, etiquetas, exportação para e-commerce. Regras de arquitetura
   câmbio, preço bruto, custo corrigido, tempo geológico, idade e atributos.
 - `ProductSheet.tsx` — tabela com colunas reordenáveis/redimensionáveis/
   congeláveis, ordenação por coluna e modo planilha (seleção, edição na célula,
-  copiar/colar/preencher/desfazer, localizar e substituir, barra de toque).
+  copiar/colar/preencher/desfazer, localizar e substituir, barra de toque). No
+  toque (`useTouchUi`): alça de preenchimento de 28px arrastada por ponteiro
+  (linha alvo por `elementFromPoint` → `tr[data-grid-row]`, rolagem automática
+  nas bordas) e alças de coluna de 24px.
 - `ColumnPicker.tsx` — escolha de colunas visíveis.
 - `FindReplaceDialog.tsx` — localizar e substituir.
 - `fill.ts` — alça de preenchimento (cópia de `gridFill.ts`).

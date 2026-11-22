@@ -2,9 +2,30 @@
 
 /* Só com mouse de verdade (ponteiro fino + hover) — mesmo do catálogo pessoal.
    Botões revelados no hover usam `mouse:opacity-0 mouse:group-hover:opacity-100`:
-   em tablet e celular ficam sempre visíveis. Não usar `sm:` para isso. */
-@custom-variant mouse (@media (hover: hover) and (pointer: fine));
+   em tablet e celular ficam sempre visíveis. Não usar `sm:` para isso — largura de
+   tela não indica mouse (tablet tem tela larga e só toque).
+   `data-touch-ui` (em <html>, ver `applyTouchUiAttribute` em lib/device.ts) desliga o
+   variante quando a interface de toque está ativa: cobre o tablet em "site para
+   computador", cujo navegador declara mouse mesmo sem haver um. */
+@custom-variant mouse {
+  @media (hover: hover) and (pointer: fine) {
+    &:where(:root:not([data-touch-ui]) *) {
+      @slot;
+    }
+  }
+}
 @import './themes.css';
+
+/* Amplia a área de toque de um botão pequeno para ~44px sem mudar o visual: um
+   pseudo-elemento transparente 8px maior em cada lado. O elemento precisa ser
+   posicionado (absolute/relative). */
+@utility hit-expand {
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -0.5rem;
+  }
+}
 
 /* Mesmo arquivo-base do catálogo pessoal (`src/index.css` de lá), enxugado do
    que só existe lá (sliders de zoom, entrada animada de card). */

@@ -14,12 +14,25 @@ detalhes e chamadores em `../../docs/indice-compartilhados.md`).
   (`/produtos`, `/categorias/*`, `/vendas`, `/configuracoes`...).
 - `components/Layout.tsx` — cabeçalho + sidebar (fixa no desktop, gaveta no
   celular, colapsável por dispositivo); botão de engrenagem para Configurações.
+  Com interface de toque a barra fixa tem preferência própria
+  (`tt_loja_sidebar_open_touch`) e nasce recolhida; o botão age só sobre a barra
+  visível na largura atual e cruzar o breakpoint `md` fecha a gaveta. Monta o
+  `PullToRefresh`.
+- `components/PullToRefresh.tsx` — invólucro do gesto compartilhado
+  (`PullToRefreshGesture`): rotas de lista da loja, revalida as consultas ativas
+  (exceto dados de referência) e só bloqueia sem rede.
 - `components/AppSidebar.tsx` — itens do menu (`NAV_ITEMS`) e Lixeira.
 - `components/AppLogo.tsx` — mesma logo do catálogo (invertida em tema claro).
 - `components/ThemeMenu.tsx` + `lib/theme.ts` + `themes.css` — temas (mesmas
-  famílias do catálogo), só no `localStorage` (`tt_loja_*`).
+  famílias do catálogo), só no `localStorage` (`tt_loja_*`). "Seguir o tema do
+  sistema" (`tt_loja_follow_system_theme`, `resolveTheme`) escolhe a variante
+  clara/escura pelo navegador; o `index.html` espelha a regra antes do 1º paint
+  e declara `color-scheme` (os temas claros usam `only light`) contra o modo
+  escuro forçado do navegador.
 - `index.css` — Tailwind 4, `.input`/`.select-trigger`/botões, variante
-  `mouse:` (hover só com mouse de verdade; não usar `sm:` para isso).
+  `mouse:` (hover só com mouse de verdade e sem `data-touch-ui`; não usar `sm:`
+  para isso) e utilitário `hit-expand` (área de toque de ~44px em botão pequeno
+  posicionado).
 - `pwa/register.ts` — service worker da PWA leve (precache do shell, checagem
   periódica de versão). Sem offline de dados.
 - `components/ErrorBoundary.tsx` — erro de tela e de rota (arquivo sumido
@@ -33,9 +46,12 @@ detalhes e chamadores em `../../docs/indice-compartilhados.md`).
   `AppLockGate` (trava por PIN).
 - `features/settings/SettingsPage.tsx` — Configurações (`/configuracoes`):
   ligar, trocar e desligar a trava de abertura por PIN e escolher o tempo em
-  segundo plano. Tema continua no `ThemeMenu`.
+  segundo plano; preferência "Interface de toque neste dispositivo"
+  (automática/ativada/desativada). Tema continua no `ThemeMenu`.
 - `features/settings/appLock.ts` — instância da trava (`tt_loja_app_lock`) e
   textos em PT dos componentes compartilhados.
+- **[compartilhado]** `lib/device.ts`, `lib/useTouchUi.ts`, `lib/haptics.ts`,
+  `components/PullToRefreshGesture.tsx` (adaptação a tablet/toque).
 - **[compartilhado]** `lib/appLock.ts`, `lib/pinHash.ts`,
   `components/PinPad.tsx`, `PinLockScreen.tsx`, `PinSetupDialog.tsx`.
 
@@ -160,7 +176,7 @@ Tabela COMPARTILHADA `documents` (catálogo 0203 + loja 0038): a loja lista
   `ToggleSwitch`, `HintSelect`, `ErrorBoundary`, `icons.tsx`.
 - Próprios ou adaptados: `DialogProvider` (`useConfirm`/`useAlert`/`usePrompt`),
   `ToastProvider`, `BulkSelectionBar` (ações vêm de quem usa), `EmptyState`,
-  `FileViewer` (PDF/imagem, pdfjs), `InlineQrScanner`, `SearchField` (busca com
+  `FileViewer` (PDF/imagem, pdfjs; usa o build `legacy` do pdfjs-dist, que traz os polyfills exigidos por navegadores de tablet mais antigos), `InlineQrScanner`, `SearchField` (busca com
   URL), `SearchSelect`, `SuggestInput` (sugestões assíncronas),
   `CountrySelect`, `SubdivisionSelect`, `LocalitySearchInput` (Edge Function
   `geocode`), `Flag`, `ColorSwatchSelect`, `MultiTagSelect`, `TypeFilterPills`,
@@ -170,7 +186,7 @@ Tabela COMPARTILHADA `documents` (catálogo 0203 + loja 0038): a loja lista
 
 - `supabase.ts` (cliente; "manter conectado"), `queryClient.ts` (React Query
   fora do React), `storage.ts` (Supabase Storage, bucket `store`),
-  `r2Storage.ts` (R2 via Edge Function `r2-storage`; buckets `store` e
+  `r2Storage.ts` (R2 via Edge Function `r2-storage`; `uploadMediaMany` assina todos os caminhos numa chamada e envia em paralelo, tudo ou nada; buckets `store` e
   `media`).
 - `format.ts` (moeda, data, país em pt-BR, bandeiras, `NWA_CODE`,
   `summarizeLocality`), `brMask.ts` (CPF/CNPJ/telefone), `url.ts`,
@@ -184,8 +200,9 @@ Tabela COMPARTILHADA `documents` (catálogo 0203 + loja 0038): a loja lista
 - Hooks: `useIsMobile`, `useMediaQuery` **[compartilhado]**, `useLocalToggle`,
   `useLocalNumber` **[compartilhado]**, `usePersistedSort`
   **[compartilhado]**, `useOptimisticOrder` **[compartilhado]**,
-  `useLongPress`, `useRowSelection`, `useFileDrop`; `device.ts`
-  (`isTouchDevice`).
+  `useLongPress` (vibração ao disparar; bloqueia o menu nativo do Android com
+  toque), `useRowSelection`, `useFileDrop`; `device.ts` **[compartilhado]**
+  (`isTouchUi`, `isTouchDevice`) e `useTouchUi` **[compartilhado]**.
 - `types/db.ts` — tipos espelhando o schema (`store_*`, `documents`,
   `suppliers`, `geological_time`, categorias).
 

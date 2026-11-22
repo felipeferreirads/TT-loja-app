@@ -6,7 +6,7 @@ import { PRODUCTS_KEY } from '../productsCache'
 import { updateProduct } from '../api'
 import { useToast } from '../../../components/ToastProvider'
 import { CheckIcon, CopyIcon, PhotoIcon, RedoIcon, SearchIcon, UndoIcon, WarningIcon } from '../../../components/icons'
-import { isTouchDevice } from '../../../lib/device'
+import { useTouchUi } from '../../../lib/useTouchUi'
 import { filterSuggestions } from '../../../lib/suggest'
 import { useProducts } from '../queries'
 import { suggestionsFor } from './suggestions'
@@ -111,12 +111,14 @@ export function ProductSheet({
   // de ações (copiar, colar, preencher, desfazer) e o modo "Estender seleção",
   // em que cada toque estende o último intervalo como o Shift+clique. O toque
   // numa célula JÁ selecionada abre a edição (padrão das planilhas em tablet).
-  const touch = useMemo(() => isTouchDevice(), [])
+  const touch = useTouchUi()
   const [touchExtend, setTouchExtend] = useState(false)
   // Lido no pointerdown, ANTES do mousedown sintetizado pelo toque mudar a seleção.
   const touchTapRef = useRef<{ r: number; c: number; wasActive: boolean } | null>(null)
   const allProducts = useProducts().data
   const dragRef = useRef<'select' | 'fill' | null>(null)
+  // O toque gera um `mousedown` sintético depois do `pointerdown`: o preenchimento por toque já começou lá.
+  const touchFillAtRef = useRef(0)
   const anchorRef = useRef<{ r: number; c: number } | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const undoRef = useRef<CellChange[][]>([])
@@ -275,15 +277,65 @@ export function ProductSheet({
     [lastRange, cols, rows, ctx, writeChanges, buildChanges],
   )
 
+  // Soltar (mouse ou toque): aplica o preenchimento. Mouse dispara `pointerup` E
+  // `mouseup`: depois do primeiro, `dragRef` já é null e o segundo não faz nada.
+  // `pointercancel` (o navegador assumiu o gesto) cancela sem aplicar.
   useEffect(() => {
     const up = () => {
       if (dragRef.current === 'fill' && fillTo != null) applyFill(fillTo)
       dragRef.current = null
       setFillTo(null)
     }
+    const cancel = () => {
+      if (dragRef.current !== 'fill') return
+      dragRef.current = null
+      setFillTo(null)
+    }
     window.addEventListener('mouseup', up)
-    return () => window.removeEventListener('mouseup', up)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    return () => {
+      window.removeEventListener('mouseup', up)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+    }
   }, [fillTo, applyFill])
+
+  // Arrasto da alça por TOQUE: com o dedo não há `mouseenter` nas células, então a
+  // linha alvo vem da posição do ponteiro (`elementFromPoint` → `tr[data-grid-row]`).
+  // Perto da borda superior/inferior da área rolável ela rola sozinha, para
+  // preencher além do que cabe na tela. Mouse segue pelo `onCellMouseEnter`.
+  const filling = fillTo != null
+  useEffect(() => {
+    if (!filling) return
+    let last: { x: number; y: number } | null = null
+    const updateRow = () => {
+      if (!last || dragRef.current !== 'fill') return
+      const row = document.elementFromPoint(last.x, last.y)?.closest<HTMLElement>('tr[data-grid-row]')
+      if (row) setFillTo(Number(row.dataset.gridRow))
+    }
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') return
+      last = { x: e.clientX, y: e.clientY }
+      updateRow()
+    }
+    const tick = () => {
+      const box = document.getElementById('app-scroll-container')
+      if (last && box) {
+        const rect = box.getBoundingClientRect()
+        // O cabeçalho fixo da tabela ocupa ~40px do topo: a zona de rolagem para cima começa abaixo dele.
+        if (last.y > rect.bottom - 48) box.scrollTop += 14
+        else if (last.y < rect.top + 88) box.scrollTop -= 14
+      }
+      updateRow()
+    }
+    window.addEventListener('pointermove', onMove)
+    const id = window.setInterval(tick, 50)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.clearInterval(id)
+    }
+  }, [filling])
 
   // ── Teclado (copiar, colar, preencher, apagar, desfazer, navegar) ────────
   const copySelection = async () => {
@@ -729,7 +781,7 @@ export function ProductSheet({
                           }}
                           aria-label={`Ordenar por ${col.label}`}
                           title={`Ordenar por ${col.label}`}
-                          className="shrink-0 text-stone-600 opacity-0 transition group-hover:opacity-100 hover:text-amber-400"
+                          className="shrink-0 text-stone-600 opacity-100 transition mouse:opacity-0 mouse:group-hover:opacity-100 hover:text-amber-400"
                         >
                           ↕
                         </button>
@@ -755,6 +807,8 @@ export function ProductSheet({
               return (
                 <tr
                   key={p.id}
+                  // O arrasto de preenchimento por toque descobre a linha sob o dedo por este atributo.
+                  data-grid-row={gridMode ? r : undefined}
                   onClick={() => {
                     if (gridMode) return
                     if (rowSelection?.active) rowSelection.toggle(p.id)
@@ -826,12 +880,36 @@ export function ProductSheet({
                             onMouseDown={(e) => {
                               e.preventDefault()
                               e.stopPropagation()
+                              if (Date.now() - touchFillAtRef.current < 800) return
                               dragRef.current = 'fill'
                               setFillTo(r)
                             }}
+                            onPointerDown={(e) => {
+                              // Toque/caneta: começa o preenchimento e captura o ponteiro; `touch-none`
+                              // impede o gesto de virar rolagem da tabela.
+                              if (e.pointerType === 'mouse') return
+                              e.stopPropagation()
+                              touchFillAtRef.current = Date.now()
+                              try {
+                                e.currentTarget.setPointerCapture(e.pointerId)
+                              } catch {
+                                // Sem captura o preenchimento ainda funciona pela janela.
+                              }
+                              dragRef.current = 'fill'
+                              setFillTo(r)
+                            }}
+                            onContextMenu={(e) => e.preventDefault()}
                             title="Arraste para preencher"
-                            className="absolute -right-1 -bottom-1 z-10 h-2.5 w-2.5 cursor-crosshair rounded-sm border border-stone-950 bg-amber-500"
-                          />
+                            // Com toque a alça tem uma área de 28px (o quadradinho de 10px é impossível de
+                            // acertar com o dedo); o quadrado visível fica no centro.
+                            className={
+                              touch
+                                ? 'absolute -right-3.5 -bottom-3.5 z-10 flex h-7 w-7 touch-none items-center justify-center'
+                                : 'absolute -right-1 -bottom-1 z-10 h-2.5 w-2.5 cursor-crosshair touch-none rounded-sm border border-stone-950 bg-amber-500'
+                            }
+                          >
+                            {touch && <span className="h-3 w-3 rounded-sm border border-stone-950 bg-amber-500" />}
+                          </span>
                         )}
                       </td>
                     )
@@ -1246,6 +1324,7 @@ function SelectCellEditor({
 
 /** Alça na borda direita do cabeçalho — mesma mecânica do catálogo pessoal (só grava ao soltar). */
 function ResizeHandle({ onResize, onCommit, onReset }: { onResize: (w: number) => void; onCommit: (w: number) => void; onReset: () => void }) {
+  const touch = useTouchUi()
   const onPointerDown = (e: React.PointerEvent<HTMLSpanElement>) => {
     e.stopPropagation()
     e.preventDefault()
@@ -1275,8 +1354,10 @@ function ResizeHandle({ onResize, onCommit, onReset }: { onResize: (w: number) =
       }}
       draggable={false}
       title="Arraste para ajustar a largura. Clique duas vezes para restaurar."
-      className="absolute top-0 right-0 z-10 h-full w-1.5 cursor-col-resize touch-none hover:bg-amber-500/40"
-    />
+      className={`absolute top-0 right-0 z-10 h-full cursor-col-resize touch-none hover:bg-amber-500/40 ${touch ? 'w-6' : 'w-1.5'}`}
+    >
+      {touch && <span className="pointer-events-none absolute top-1/4 right-1 h-1/2 w-0.5 rounded-full bg-stone-500/70" aria-hidden />}
+    </span>
   )
 }
 

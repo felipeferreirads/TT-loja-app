@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { getTouchUiPreference, setTouchUiPreference, type TouchUiPreference } from '../../lib/device'
+import { useTouchUi } from '../../lib/useTouchUi'
 import { PinSetupDialog, type PinSetupMode } from '../../components/PinSetupDialog'
 import { ToggleSwitch } from '../../components/ToggleSwitch'
 import {
@@ -8,6 +10,8 @@ import {
   useAppLock,
 } from '../../lib/appLock'
 import { APP_LOCK_SETUP_LABELS, appLock } from './appLock'
+
+const TOUCH_UI_LABELS: Record<TouchUiPreference, string> = { auto: 'Automática', on: 'Ativada', off: 'Desativada' }
 
 const graceLabel = (seconds: number) => (seconds === 0 ? 'Sempre' : `Após ${seconds / 60} min`)
 
@@ -19,6 +23,10 @@ const graceLabel = (seconds: number) => (seconds === 0 ? 'Sempre' : `Após ${sec
 export function SettingsPage() {
   const { config } = useAppLock(appLock)
   const [mode, setMode] = useState<PinSetupMode | null>(null)
+  // Também por dispositivo: a detecção automática pode errar num tablet em
+  // "site para computador" (ver `lib/device.ts`).
+  const touchUi = useTouchUi()
+  const touchPref = getTouchUiPreference()
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -26,6 +34,35 @@ export function SettingsPage() {
         <h1 className="text-xl font-bold text-stone-100">Configurações</h1>
         <p className="mt-1 text-sm text-stone-500">Preferências deste dispositivo.</p>
       </header>
+
+      <section className="mb-4 space-y-3 rounded-xl border border-stone-800 bg-stone-900/80 p-4">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-stone-100">Interface de toque neste dispositivo</p>
+          <p className="mt-1 text-xs leading-relaxed text-stone-500">
+            Ativa a barra de edição por toque na planilha, o gesto de puxar para atualizar e mantém visíveis os botões
+            que só apareciam ao passar o mouse.{' '}
+            {touchPref === 'auto'
+              ? 'Automática detecta aparelhos de toque sem mouse. Se o tablet usa o site para computador e os recursos não aparecem, selecione Ativada. '
+              : ''}
+            Estado atual: {touchUi ? 'ativada' : 'desativada'}.
+          </p>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {(['auto', 'on', 'off'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={touchPref === value}
+              onClick={() => setTouchUiPreference(value)}
+              className={`rounded-lg px-3 py-2 text-sm transition ${
+                touchPref === value ? 'bg-amber-600 text-white' : 'bg-stone-800 text-stone-300 hover:bg-stone-700'
+              }`}
+            >
+              {TOUCH_UI_LABELS[value]}
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className="space-y-4 rounded-xl border border-stone-800 bg-stone-900/80 p-4">
         <div className="flex items-start justify-between gap-3">

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import type { StoreProductMedia } from '../../types/db'
-import { fetchProductMedia, uploadProductMedia, deleteProductMedia } from './api'
+import { fetchProductMedia, uploadProductMediaMany, deleteProductMedia } from './api'
 import { mediaSignedUrl } from '../../lib/r2Storage'
 import { useConfirm } from '../../components/DialogProvider'
 import { PhotoIcon } from '../../components/icons'
@@ -34,7 +34,7 @@ export function ProductMediaGallery({ productId }: { productId: string }) {
     setBusy(true)
     setError(null)
     try {
-      for (const file of files) await uploadProductMedia(productId, file)
+      await uploadProductMediaMany(productId, files)
       load()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -102,7 +102,7 @@ export function ProductMediaGallery({ productId }: { productId: string }) {
               <button
                 type="button"
                 onClick={() => void handleDelete(m)}
-                className="absolute top-1 right-1 rounded bg-black/70 px-2 py-1 text-xs text-red-300 opacity-0 transition group-hover:opacity-100"
+                className="hit-expand absolute top-1 right-1 rounded bg-black/70 px-2 py-1 text-xs text-red-300 opacity-100 transition mouse:opacity-0 mouse:group-hover:opacity-100"
               >
                 Apagar
               </button>

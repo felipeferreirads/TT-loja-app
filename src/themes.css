@@ -32,7 +32,7 @@
 
 [data-theme='light'],
 [data-theme$='_light'] {
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 /*

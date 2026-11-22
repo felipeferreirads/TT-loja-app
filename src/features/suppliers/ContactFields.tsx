@@ -1,5 +1,6 @@
 import type { EmailEntry, PhoneEntry } from '../../types/db'
 import { PlusIcon, TrashIcon } from '../../components/icons'
+import { ReorderButtons, moveItem } from '../../components/ReorderButtons'
 import { maskBrazilianPhoneInput, normalizeBrazilianPhone } from '../../lib/brMask'
 
 // Editor das listas de telefones/e-mails do fornecedor. Versão PT-only do
@@ -50,6 +51,13 @@ export function PhonesEditor({
           <label className="flex shrink-0 items-center gap-1.5 text-xs text-stone-400">
             <input type="checkbox" checked={e.whatsapp} onChange={(ev) => set(i, { whatsapp: ev.target.checked })} />É WhatsApp
           </label>
+          <ReorderButtons
+            index={i}
+            count={list.length}
+            onMove={(delta) => onChange(moveItem(list, i, delta))}
+            upLabel="Mover para cima"
+            downLabel="Mover para baixo"
+          />
           <button
             type="button"
             onClick={() => onChange(list.filter((_, j) => j !== i))}
@@ -89,6 +97,13 @@ export function EmailsEditor({ entries, onChange }: { entries: EmailEntry[]; onC
             placeholder="E-mail"
             aria-label="E-mail"
             className="input min-w-0 flex-1"
+          />
+          <ReorderButtons
+            index={i}
+            count={list.length}
+            onMove={(delta) => onChange(moveItem(list, i, delta))}
+            upLabel="Mover para cima"
+            downLabel="Mover para baixo"
           />
           <button
             type="button"

@@ -1,17 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   applyTheme,
   getStoredAccentOnly,
   getStoredTheme,
+  getFollowSystemTheme,
   getStoredWarmBackground,
   parseTheme,
   setAccentOnly,
+  setFollowSystemTheme,
   setWarmBackground,
   THEME_FAMILIES,
+  subscribeSystemTheme,
+  systemPrefersDark,
   themeValue,
   type ThemeMode,
 } from '../lib/theme'
 import { CheckIcon, MoonIcon, SunIcon } from './icons'
+import { ToggleSwitch } from './ToggleSwitch'
 
 /** As 3 opções do fundo — ver bloco "Fundo quente" em themes.css. */
 type BackgroundMode = 'full' | 'neutral' | 'warm'
@@ -28,7 +33,11 @@ export function ThemeMenu() {
   const [warmBackground, setWarmBackgroundState] = useState(getStoredWarmBackground)
   const ref = useRef<HTMLDivElement>(null)
 
-  const { family, mode } = parseTheme(theme)
+  // Com "seguir o sistema", o modo pintado vem do navegador; a escolha salva só guarda a família.
+  const followSystem = useSyncExternalStore(subscribeSystemTheme, getFollowSystemTheme, () => false)
+  const systemDark = useSyncExternalStore(subscribeSystemTheme, systemPrefersDark, () => true)
+  const { family, mode: chosenMode } = parseTheme(theme)
+  const mode: ThemeMode = followSystem ? (systemDark ? 'dark' : 'light') : chosenMode
   // "Quente" não implica sozinho: em tema escuro cai pro binário de sempre
   // (não existe "quente" no escuro, ver themes.css).
   const backgroundMode: BackgroundMode = mode === 'light' && warmBackground ? 'warm' : accentOnly ? 'neutral' : 'full'
@@ -82,14 +91,20 @@ export function ThemeMenu() {
                 key={m}
                 type="button"
                 onClick={() => pick(family, m)}
+                disabled={followSystem}
                 className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm transition ${
                   mode === m ? 'bg-amber-600 text-white' : 'bg-stone-800 text-stone-300 hover:bg-stone-700'
-                }`}
+                } disabled:opacity-60`}
               >
                 {m === 'dark' ? <MoonIcon /> : <SunIcon />}
                 {m === 'dark' ? 'Escuro' : 'Claro'}
               </button>
             ))}
+          </div>
+
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <span className="text-sm text-stone-300">Seguir o tema do sistema</span>
+            <ToggleSwitch checked={followSystem} onChange={setFollowSystemTheme} />
           </div>
 
           <p className="section-title mb-2">Cor</p>

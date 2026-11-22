@@ -7,6 +7,8 @@ import { RouteErrorBoundary } from './ErrorBoundary'
 import { ThemeMenu } from './ThemeMenu'
 import { GearIcon, LogOutIcon, SidebarIcon } from './icons'
 import { useLocalToggle } from '../lib/useLocalToggle'
+import { useTouchUi } from '../lib/useTouchUi'
+import { PullToRefresh } from './PullToRefresh'
 
 /**
  * Shell persistente de todas as rotas autenticadas — mesma estrutura do
@@ -18,15 +20,33 @@ export function Layout() {
   const { session, signOut } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
   // Colapsar a sidebar fixa (desktop) é preferência do dispositivo, como no catálogo.
-  const [desktopOpen, setDesktopOpen] = useLocalToggle('tt_loja_sidebar_open', true)
+  // Aparelho de toque (tablet): preferência PRÓPRIA e nasce recolhida. Girar o
+  // tablet de retrato (< md, gaveta) para paisagem (≥ md, barra fixa) abria a
+  // barra lateral sozinha, porque a fixa nascia expandida.
+  const touchUi = useTouchUi()
+  const [desktopOpen, setDesktopOpen] = useLocalToggle(
+    touchUi ? 'tt_loja_sidebar_open_touch' : 'tt_loja_sidebar_open',
+    !touchUi,
+  )
   const location = useLocation()
 
   useEffect(() => setMobileOpen(false), [location.pathname])
 
+  // O botão age só sobre a barra que está visível na largura atual: a gaveta
+  // abaixo de md, o colapso da barra fixa de md para cima.
   const toggleSidebar = () => {
-    setMobileOpen((v) => !v)
-    setDesktopOpen((v) => !v)
+    if (window.matchMedia('(min-width: 768px)').matches) setDesktopOpen((v) => !v)
+    else setMobileOpen((v) => !v)
   }
+
+  // Cruzar o breakpoint md (girar o tablet) fecha a gaveta: ela fica escondida
+  // na paisagem e reabriria sozinha ao voltar para o retrato.
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)')
+    const onChange = () => setMobileOpen(false)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   return (
     <div className="flex h-dvh flex-col bg-stone-950 text-stone-200">
@@ -74,6 +94,7 @@ export function Layout() {
           </div>
         </main>
       </div>
+      <PullToRefresh />
     </div>
   )
 }

@@ -106,7 +106,7 @@ export function PendingMedia({
                 type="button"
                 aria-label="Remover"
                 onClick={() => onChange(files.filter((_, index) => index !== i))}
-                className="absolute top-1 right-1 rounded bg-black/70 p-1 text-red-300 opacity-0 transition group-hover:opacity-100"
+                className="hit-expand absolute top-1 right-1 rounded bg-black/70 p-1 text-red-300 opacity-100 transition mouse:opacity-0 mouse:group-hover:opacity-100"
               >
                 <TrashIcon />
               </button>
@@ -125,7 +125,7 @@ export function PendingMedia({
                 type="button"
                 aria-label="Remover"
                 onClick={() => onYoutubeChange(youtube.filter((v) => v !== youtubeId))}
-                className="absolute top-1 right-1 rounded bg-black/70 p-1 text-red-300 opacity-0 transition group-hover:opacity-100"
+                className="hit-expand absolute top-1 right-1 rounded bg-black/70 p-1 text-red-300 opacity-100 transition mouse:opacity-0 mouse:group-hover:opacity-100"
               >
                 <TrashIcon />
               </button>

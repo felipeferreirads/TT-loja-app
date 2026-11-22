@@ -35,6 +35,47 @@ export async function uploadMedia(bucket: StoreMediaBucket, path: string, file: 
   if (!res.ok) throw new Error(`Falha no upload de "${path}": HTTP ${res.status}`)
 }
 
+/** Envia vários arquivos de uma vez: UMA chamada à Edge Function assina todos os
+ *  caminhos e os PUTs seguem em paralelo (limite de 3 simultâneos). Em caso de
+ *  falha em qualquer arquivo, remove os já enviados e propaga o erro — tudo ou
+ *  nada, para não deixar objeto órfão no bucket. */
+export async function uploadMediaMany(
+  bucket: StoreMediaBucket,
+  items: { path: string; file: Blob; contentType?: string }[],
+): Promise<void> {
+  if (items.length === 0) return
+  const { urls } = await callR2Storage<{ urls: Record<string, string> }>({
+    bucket,
+    operation: 'put',
+    paths: items.map((i) => i.path),
+  })
+  const done: string[] = []
+  const queue = [...items]
+  let failure: unknown = null
+  const worker = async () => {
+    for (let item = queue.shift(); item && !failure; item = queue.shift()) {
+      try {
+        const putUrl = urls[item.path]
+        if (!putUrl) throw new Error(`Falha no upload de "${item.path}": URL presigned não retornada.`)
+        const res = await fetch(putUrl, {
+          method: 'PUT',
+          body: item.file,
+          headers: item.contentType ? { 'Content-Type': item.contentType } : undefined,
+        })
+        if (!res.ok) throw new Error(`Falha no upload de "${item.path}": HTTP ${res.status}`)
+        done.push(item.path)
+      } catch (err) {
+        failure = err
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(3, items.length) }, worker))
+  if (failure) {
+    await removeMedia(bucket, done).catch(() => {})
+    throw failure
+  }
+}
+
 export async function mediaSignedUrl(bucket: StoreMediaBucket, path: string, expiresInSeconds = DEFAULT_EXPIRY): Promise<string> {
   const { urls } = await callR2Storage<{ urls: Record<string, string> }>({
     bucket,

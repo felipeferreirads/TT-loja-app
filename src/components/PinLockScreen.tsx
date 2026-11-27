@@ -55,6 +55,8 @@ export function PinLockScreen({ labels, logo, onUnlock, onForgot }: PinLockScree
       role="dialog"
       aria-modal="true"
       aria-label={labels.title}
+      // "Voltar" do Android minimiza o app em vez de fechar a trava (lib/native/backButton.ts).
+      data-back-lock=""
       className="fixed inset-0 z-[20000] flex flex-col items-center overflow-y-auto bg-stone-950 px-4"
       style={{
         paddingTop: 'max(2rem, env(safe-area-inset-top))',

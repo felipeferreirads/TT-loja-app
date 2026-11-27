@@ -115,6 +115,31 @@ th:where(.frozen-cell) {
   background: transparent;
 }
 
+/* Interface de toque (app Android, PWA no celular e no tablet): barra de
+   rolagem mais fina e discreta — 4px visíveis, em tom suave. Quando
+   `scrollbar-width` ou `scrollbar-color` são definidos, o Chrome ignora os
+   ::-webkit-scrollbar acima, então aqui eles voltam para `auto` e a espessura
+   passa a vir dos pseudo-elementos. `:where()` mantém a especificidade zero,
+   para `.no-scrollbar` (que esconde a barra) continuar valendo. */
+:where(html[data-touch-ui]) * {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+:where(html[data-touch-ui]) *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+:where(html[data-touch-ui]) *::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--color-stone-500) 55%, transparent);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  min-height: 32px;
+  min-width: 32px;
+}
+:where(html[data-touch-ui]) *::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--color-stone-500) 55%, transparent);
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

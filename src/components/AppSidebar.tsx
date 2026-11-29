@@ -11,6 +11,7 @@ import {
   DocumentIcon,
   HomeIcon,
   PackageIcon,
+  ScaleIcon,
   SpecimenIcon,
   TrashIcon,
   TruckIcon,
@@ -57,6 +58,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/caixa', label: 'Fluxo de caixa', Icon: CashIcon },
       { to: '/estatisticas', label: 'Estatísticas', Icon: ChartIcon },
+      { to: '/estoque-fiscal', label: 'Estoque fiscal', Icon: ScaleIcon },
       { to: '/precificacao', label: 'Precificação', Icon: CalculatorIcon },
       { to: '/empresa', label: 'Empresa', Icon: BuildingIcon },
     ],

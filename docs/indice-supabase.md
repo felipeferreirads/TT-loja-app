@@ -63,6 +63,12 @@ aplicadas nesta data; até então a tela de produtos retornava erro 400).
 | 0041 | Paridade: atributos do tipo "Outro", fornecedor em texto/loja do fornecedor, preço bruto, tempo geológico e idade do fóssil, papel/principal dos minerais, integridade/dimensões por espécie, data aproximada na procedência — aplicada em 22/11/2026 via `pg` |
 | 0042 | Categorias (`store_categories`, `store_product_categories`) — aplicada em 22/11/2026 via `pg` |
 
+| 0043 | Estoque fiscal: `store_stock_adjustments` (baixas de peso), view `store_fiscal_events` (`security_invoker`) e funções `store_fiscal_stock`, `store_fiscal_stock_detail`, `store_fiscal_quality` — aplicada em 28/11/2026 via `pg` (antes, validada em transação desfeita com dados de teste) |
+
+Colunas de `document_items` (destino, material, peso em kg) vêm da migration
+0210 do CATÁLOGO (tabela compartilhada), aplicada em 28/11/2026; ver
+`../../docs/indice-supabase.md`.
+
 ## Tabelas do catálogo que a loja usa
 
 - **Compartilhadas (leitura e escrita):** `suppliers` (fornecedores e clientes,

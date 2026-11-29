@@ -20,6 +20,7 @@ import { DocumentFormPage } from './features/documents/DocumentFormPage'
 import { SuppliersPage } from './features/suppliers/SuppliersPage'
 import { CashPage } from './features/cash/CashPage'
 import { StatsPage } from './features/stats/StatsPage'
+import { FiscalStockPage } from './features/fiscalStock/FiscalStockPage'
 import { TrashPage } from './features/trash/TrashPage'
 import { CategoriesPage } from './features/categories/CategoriesPage'
 import { CategoryDetailPage } from './features/categories/CategoryDetailPage'
@@ -64,6 +65,7 @@ export function App() {
                   <Route path="/documentos/:id/editar" element={<DocumentFormPage />} />
                   <Route path="/caixa" element={<CashPage />} />
                   <Route path="/estatisticas" element={<StatsPage />} />
+                  <Route path="/estoque-fiscal" element={<FiscalStockPage />} />
                   <Route path="/precificacao" element={<PricingPage />} />
                   <Route path="/empresa" element={<CompanyPage />} />
                   <Route path="/lixeira" element={<TrashPage />} />

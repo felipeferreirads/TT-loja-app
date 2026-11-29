@@ -264,6 +264,10 @@ src/
                           mais vendidos, margem por categoria, faturamento
                           mês a mês — agregação em memória sobre
                           `store_sale_items`/`store_sales`
+    fiscalStock/            Estoque fiscal (`/estoque-fiscal`): saldo em kg por
+                          material = entradas das notas de revenda − vendas −
+                          baixas, agregado no servidor (funções `store_fiscal_*`,
+                          migration 0043), com baixas manuais e CSV do inventário
     pricing/               Calculadora de preço (presets nomeados por campo)
     company/                Dados da empresa + documentos societários +
                           SkuPrefixesSection.tsx (prefixos de SKU por tipo/

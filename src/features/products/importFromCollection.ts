@@ -331,7 +331,7 @@ export async function resolveScannedSpecimen(
   return specimens.find((s) => s.id === specimenId) ?? null
 }
 
-function catalogDisplayName(s: {
+export function catalogDisplayName(s: {
   type: CatalogSpecimenType
   name: string | null
   mineral_details: { species: string | null } | null

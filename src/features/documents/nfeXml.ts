@@ -5,6 +5,7 @@
 //
 // COPIADO do catálogo pessoal (`src/features/documents/nfeXml.ts`) — correção
 // lá vale aqui também (e vice-versa).
+import { normalizeUnit } from './itemUnits'
 
 /** Uma linha do quadro "Dados dos produtos" (elemento `det/prod`). */
 export interface NfeItem {
@@ -123,7 +124,7 @@ export function parseNfeXml(xml: string): NfeData {
       description: text(prod, 'xProd'),
       ncm: text(prod, 'NCM'),
       cfop: text(prod, 'CFOP'),
-      unit: text(prod, 'uCom'),
+      unit: normalizeUnit(text(prod, 'uCom')),
       quantity: number(prod, 'qCom'),
       unit_price: number(prod, 'vUnCom'),
       total: number(prod, 'vProd'),

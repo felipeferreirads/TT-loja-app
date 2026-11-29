@@ -42,8 +42,32 @@ textarea {
    Em `@layer components` para que utilities aplicadas junto (ex.: `input pl-9`)
    vençam o empate de especificidade, como no catálogo pessoal. */
 @layer components {
-  .input {
+  /* `.select-trigger` (gatilho de caixa de seleção, `components/OptionSelect.tsx`) divide a
+     regra de `.input`: campo de texto e seleção têm sempre o mesmo fundo, borda, raio e altura.
+     Mesma regra do catálogo pessoal. */
+  .input,
+  .select-trigger {
     @apply min-h-11 w-full rounded-lg border border-stone-700 bg-stone-800 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600;
+  }
+
+  .select-trigger {
+    @apply flex items-center gap-2 text-left transition hover:border-stone-600 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .select-trigger[aria-expanded='true'] {
+    @apply border-amber-600;
+  }
+
+  /* Campos numéricos usam o seletor próprio de `components/NumberInput.tsx`;
+     as setas nativas do navegador ficam escondidas em todo `type="number"`. */
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
   }
 
   .btn-primary {

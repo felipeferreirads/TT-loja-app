@@ -598,6 +598,14 @@ export interface DocumentItem {
   quantity: number | null
   unit_price: number | null
   total: number | null
+  /** Destino da mercadoria (0210 do catálogo): revenda, coleção pessoal ou uso e consumo. Nulo = não definido. */
+  destination: 'resale' | 'collection' | 'consumption' | null
+  /** Espécie/variedade do Atlas Mineral (0210). */
+  material_ref_id: string | null
+  /** Material em texto livre, quando não há espécie no Atlas (0210). */
+  material_label: string | null
+  /** Peso da linha em quilos (0210): calculado pela unidade ou digitado. */
+  net_weight_kg: number | null
   created_at: string
   updated_at: string
 }

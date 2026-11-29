@@ -23,6 +23,7 @@ import { fetchSuppliers, createSupplier, type StoreSupplierInput } from '../supp
 import { SupplierFormDialog } from '../suppliers/SupplierFormDialog'
 import { fetchSales } from '../sales/api'
 import { PickProductsDialog } from './PickProductsDialog'
+import { ToggleSwitch } from '../../components/ToggleSwitch'
 import { TransportadoraSelect } from './TransportadoraSelect'
 import { TitularSelect } from './TitularSelect'
 import { useDocumentFileUrl } from './useDocumentFileUrl'
@@ -47,6 +48,7 @@ import {
   linkProductsToDocument,
   reorderDocumentFiles,
   saveDocumentPayments,
+  setDocumentInCollection,
   type DocumentPaymentInput,
   unlinkProductFromDocument,
   updateDocument,
@@ -300,6 +302,8 @@ function DocumentForm() {
   const [hidePhotos, setHidePhotos] = useState(false)
   const [itemsExpanded, setItemsExpanded] = useState(false)
   const [newSupplierOpen, setNewSupplierOpen] = useState(false)
+  // "Também usar na Coleção" (`documents.in_collection`): gravado à parte do `DocumentInput`.
+  const [alsoInCollection, setAlsoInCollection] = useState(false)
 
   const set = (patch: Partial<FormState>) => setF((prev) => ({ ...prev, ...patch }))
 
@@ -348,7 +352,10 @@ function DocumentForm() {
   }, [isEdit, productParam])
 
   useEffect(() => {
-    if (existing) setF(fromDocument(existing))
+    if (existing) {
+      setF(fromDocument(existing))
+      setAlsoInCollection(existing.in_collection)
+    }
   }, [existing])
 
   useEffect(() => {
@@ -749,6 +756,7 @@ function DocumentForm() {
         targetId = await createDocument(input)
         if (linkedNew) await linkProductsToDocument(targetId, [...pendingProductIds])
       }
+      if (alsoInCollection !== (existing?.in_collection ?? false)) await setDocumentInCollection(targetId!, alsoInCollection)
       // Comprovantes: só mexe na tabela com a seção ligada (desligar não apaga os registros).
       if (f.has_payment) await saveDocumentPayments(targetId!, paymentInputs)
       // Linhas da nota: só com a seção NF-e ligada (desligar não apaga as linhas gravadas).
@@ -897,6 +905,12 @@ function DocumentForm() {
             className="input"
           />
         </Field>
+        <div className="space-y-1">
+          <ToggleSwitch checked={alsoInCollection} onChange={setAlsoInCollection} label={'Também usar na Coleção'} />
+          <p className="text-xs text-stone-500">
+            O documento também aparece no catálogo da Coleção, onde pode ser vinculado a itens. Ao desmarcar, os vínculos com itens são mantidos.
+          </p>
+        </div>
       </Section>
 
       <Section title={'Valores da compra'} icon={<CurrencyCircleIcon />}>

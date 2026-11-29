@@ -43,6 +43,7 @@ import { useCoverUrls } from '../products/queries'
 import { fetchSuppliers } from '../suppliers/api'
 import { fetchSales } from '../sales/api'
 import { PickProductsDialog } from './PickProductsDialog'
+import { LinkedSpecimens } from './LinkedSpecimens'
 import { useDocumentFileUrl } from './useDocumentFileUrl'
 import { TableMoreRow, useRowLimit } from './TableMoreRow'
 import { TABLE_WRAP, TBODY_ROW, TD, TFOOT_ROW, TH, THEAD_ROW } from './documentTable'
@@ -398,6 +399,8 @@ function DocumentDetail() {
           </div>
         )}
       </section>
+
+      <LinkedSpecimens documentId={d.id} inCollection={d.in_collection} />
 
       {picking && (
         <PickProductsDialog

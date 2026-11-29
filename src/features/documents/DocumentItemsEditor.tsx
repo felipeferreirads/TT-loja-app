@@ -3,6 +3,10 @@ import type { ReactNode } from 'react'
 import { useConfirm } from '../../components/DialogProvider'
 import { PlusIcon, TrashIcon } from '../../components/icons'
 import { formatMoney } from '../../lib/format'
+import { OptionSelect } from '../../components/OptionSelect'
+import { SuggestInput } from '../../components/SuggestInput'
+import { searchMineralNames } from '../../lib/mineralReference'
+import { ITEM_DESTINATIONS, ITEM_UNITS, isMassUnit, normalizeUnit, weightKgFromUnit } from './itemUnits'
 import type { DocumentItem } from '../../types/db'
 import type { DocumentItemInput } from './api'
 import type { NfeItem } from './nfeXml'
@@ -20,7 +24,17 @@ export interface ItemRow {
   quantity: string
   unit_price: string
   total: string
+  /** '' = não definido; senão 'resale' | 'collection' | 'consumption'. */
+  destination: string
+  material_label: string
+  /** Vínculo com o Atlas Mineral; resolvido ao salvar quando vazio. */
+  material_ref_id: string
+  /** Só vale para unidade que não é de massa; nas de massa o peso é calculado. */
+  net_weight_kg: string
 }
+
+/** Destino de uma linha nova. Na loja a linha nasce como revenda (o painel fiscal só conta revenda). */
+const DEFAULT_DESTINATION = 'resale'
 
 export const newItemRow = (): ItemRow => ({
   id: crypto.randomUUID(),
@@ -32,7 +46,34 @@ export const newItemRow = (): ItemRow => ({
   quantity: '',
   unit_price: '',
   total: '',
+  destination: DEFAULT_DESTINATION,
+  material_label: '',
+  material_ref_id: '',
+  net_weight_kg: '',
 })
+
+const fetchMaterialSuggestions = (q: string) => searchMineralNames(q)
+
+const UNIT_NAMES: Record<(typeof ITEM_UNITS)[number], string> = {
+  UN: 'Unidade',
+  PC: 'Peça',
+  KG: 'Quilograma',
+  G: 'Grama',
+  TON: 'Tonelada',
+  CT: 'Quilate',
+  CX: 'Caixa',
+  PAR: 'Par',
+  M: 'Metro',
+  M2: 'Metro quadrado',
+  M3: 'Metro cúbico',
+  L: 'Litro',
+}
+
+const DESTINATION_NAMES: Record<(typeof ITEM_DESTINATIONS)[number], string> = {
+  resale: 'Revenda',
+  collection: 'Coleção pessoal',
+  consumption: 'Uso e consumo',
+}
 
 /**
  * Só os dígitos, cortados no tamanho máximo DEPOIS de limpar. Sem `maxLength`
@@ -44,13 +85,19 @@ export const digitsOnly = (value: string, max: number) => value.replace(/\D/g, '
 const numStr = (n: number | null) => (n == null ? '' : n.toString())
 
 export function itemRowFrom(i: DocumentItem | NfeItem, id: string = 'id' in i ? i.id : crypto.randomUUID()): ItemRow {
+  // Linha gravada traz o destino real (nulo = não definido); linha vinda do XML usa o padrão.
+  const saved = 'id' in i ? i : null
   return {
+    destination: saved ? (saved.destination ?? '') : DEFAULT_DESTINATION,
+    material_label: saved?.material_label ?? '',
+    material_ref_id: saved?.material_ref_id ?? '',
+    net_weight_kg: numStr(saved?.net_weight_kg ?? null),
     id,
     product_code: i.product_code ?? '',
     description: i.description ?? '',
     ncm: i.ncm ?? '',
     cfop: i.cfop ?? '',
-    unit: i.unit ?? '',
+    unit: normalizeUnit(i.unit) ?? '',
     quantity: numStr(i.quantity),
     unit_price: numStr(i.unit_price),
     total: numStr(i.total),
@@ -71,9 +118,16 @@ export function computedItemTotal(row: Pick<ItemRow, 'quantity' | 'unit_price'>)
   return q == null || u == null ? null : Math.round(q * u * 100) / 100
 }
 
-/** Linha tem algum dado digitado (linhas em branco não são gravadas). */
+/** Peso da linha: calculado nas unidades de massa; nas demais, o valor digitado. */
+export function itemWeightKg(r: Pick<ItemRow, 'unit' | 'quantity' | 'net_weight_kg'>): number | null {
+  return isMassUnit(r.unit) ? weightKgFromUnit(r.unit, num(r.quantity)) : num(r.net_weight_kg)
+}
+
+/** Linha tem algum dado digitado (linhas em branco não são gravadas; o destino sozinho não conta). */
 export const itemRowFilled = (r: ItemRow) =>
-  [r.product_code, r.description, r.ncm, r.cfop, r.unit, r.quantity, r.unit_price, r.total].some((v) => v.trim() !== '')
+  [r.product_code, r.description, r.ncm, r.cfop, r.unit, r.quantity, r.unit_price, r.total, r.material_label, r.net_weight_kg].some(
+    (v) => v.trim() !== '',
+  )
 
 /** Linhas preenchidas no formato da API; total vazio vira quantidade × valor unitário. */
 export function itemInputs(rows: ItemRow[]): DocumentItemInput[] {
@@ -83,10 +137,14 @@ export function itemInputs(rows: ItemRow[]): DocumentItemInput[] {
     description: txt(r.description),
     ncm: txt(r.ncm),
     cfop: txt(r.cfop),
-    unit: txt(r.unit)?.toUpperCase() ?? null,
+    unit: normalizeUnit(r.unit),
     quantity: num(r.quantity),
     unit_price: num(r.unit_price),
     total: num(r.total) ?? computedItemTotal(r),
+    destination: ITEM_DESTINATIONS.find((d) => d === r.destination) ?? null,
+    material_label: txt(r.material_label),
+    material_ref_id: txt(r.material_label) ? r.material_ref_id || null : null,
+    net_weight_kg: itemWeightKg(r),
   }))
 }
 
@@ -101,6 +159,16 @@ export function DocumentItemsEditor({ rows, onChange }: { rows: ItemRow[]; onCha
   const confirm = useConfirm()
   const setRow = (id: string, patch: Partial<ItemRow>) => onChange(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   const total = itemsSum(itemInputs(rows))
+  const unitOptions = (current: string) => [
+    { value: '', label: 'Não definida' },
+    ...ITEM_UNITS.map((u) => ({ value: u, label: `${u} · ${UNIT_NAMES[u]}` })),
+    // Unidade fora da lista (ex.: vinda do XML): continua selecionável, não é descartada.
+    ...(current && !(ITEM_UNITS as readonly string[]).includes(current) ? [{ value: current, label: current }] : []),
+  ]
+  const destinationOptions = [
+    { value: '', label: 'Não definido' },
+    ...ITEM_DESTINATIONS.map((d) => ({ value: d, label: DESTINATION_NAMES[d] })),
+  ]
 
   return (
     <div className="space-y-3">
@@ -151,11 +219,11 @@ export function DocumentItemsEditor({ rows, onChange }: { rows: ItemRow[]; onCha
             </ItemField>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <ItemField label={'Unidade'}>
-                <input
+                <OptionSelect
                   value={r.unit}
-                  onChange={(e) => setRow(r.id, { unit: e.target.value.replace(/\s/g, '').toUpperCase().slice(0, 6) })}
-                  placeholder="KG, UN, G…"
-                  className="input"
+                  ariaLabel={'Unidade'}
+                  options={unitOptions(r.unit)}
+                  onChange={(v) => setRow(r.id, { unit: v })}
                 />
               </ItemField>
               <ItemField label={'Quantidade'}>
@@ -171,6 +239,36 @@ export function DocumentItemsEditor({ rows, onChange }: { rows: ItemRow[]; onCha
                   onChange={(e) => setRow(r.id, { total: e.target.value })}
                   placeholder={auto != null ? auto.toString() : undefined}
                   title={'Vazio: quantidade × valor unitário.'}
+                  className="input"
+                />
+              </ItemField>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <ItemField label={'Destino'}>
+                <OptionSelect
+                  value={r.destination}
+                  ariaLabel={'Destino'}
+                  options={destinationOptions}
+                  onChange={(v) => setRow(r.id, { destination: v })}
+                />
+              </ItemField>
+              <ItemField label={'Material'}>
+                <SuggestInput
+                  value={r.material_label}
+                  fetchSuggestions={fetchMaterialSuggestions}
+                  // Texto novo desfaz o vínculo com o Atlas; ele é resolvido de novo ao salvar.
+                  onChange={(v) => setRow(r.id, { material_label: v, material_ref_id: '' })}
+                  placeholder={'Espécie ou descrição do material'}
+                />
+                {r.material_ref_id && <span className="mt-1 block text-xs text-stone-500">{'Vinculado ao Atlas Mineral'}</span>}
+              </ItemField>
+              <ItemField label={'Peso (kg)'}>
+                <input
+                  inputMode="decimal"
+                  value={isMassUnit(r.unit) ? (itemWeightKg(r)?.toString() ?? '') : r.net_weight_kg}
+                  onChange={(e) => setRow(r.id, { net_weight_kg: e.target.value })}
+                  readOnly={isMassUnit(r.unit)}
+                  title={isMassUnit(r.unit) ? 'Calculado pela unidade e pela quantidade.' : 'Informe o peso total da linha em quilos.'}
                   className="input"
                 />
               </ItemField>
@@ -211,8 +309,11 @@ export function DocumentItemsTable({ items, money }: { items: DocumentItem[]; mo
   const showCode = items.some((i) => i.product_code)
   // NCM e CFOP dividem uma coluna (um sobre o outro) para a tabela caber na página.
   const showFiscal = items.some((i) => i.ncm || i.cfop)
+  // Material e destino também dividem uma coluna; o peso em kg só aparece se alguma linha o tem.
+  const showMaterial = items.some((i) => i.material_label || i.destination)
+  const showWeight = items.some((i) => i.net_weight_kg != null)
   // Colunas antes do total: descrição, unidade, quantidade, valor unitário e as opcionais.
-  const leadingCols = 4 + Number(showCode) + Number(showFiscal)
+  const leadingCols = 4 + Number(showCode) + Number(showFiscal) + Number(showMaterial) + Number(showWeight)
   const mono = `${TD} font-mono text-xs text-stone-400`
   return (
     <div className="mt-4">
@@ -224,8 +325,10 @@ export function DocumentItemsTable({ items, money }: { items: DocumentItem[]; mo
               {showCode && <th className={TH}>{'Código'}</th>}
               <th className={TH}>{'Descrição'}</th>
               {showFiscal && <th className={TH}>{'NCM'} / {'CFOP'}</th>}
+              {showMaterial && <th className={TH}>{'Material'} / {'Destino'}</th>}
               <th className={TH}>{'Unidade'}</th>
               <th className={`${TH} text-right`}>{'Quantidade'}</th>
+              {showWeight && <th className={`${TH} text-right`}>{'Peso (kg)'}</th>}
               <th className={`${TH} text-right`}>{'Valor unitário'}</th>
               <th className={`${TH} text-right`}>{'Valor total'}</th>
             </tr>
@@ -241,8 +344,15 @@ export function DocumentItemsTable({ items, money }: { items: DocumentItem[]; mo
                     <span className="block">{i.cfop ?? '—'}</span>
                   </td>
                 )}
+                {showMaterial && (
+                  <td className={TD}>
+                    <span className="block text-stone-300">{i.material_label ?? '—'}</span>
+                    <span className="block text-xs text-stone-500">{i.destination ? DESTINATION_NAMES[i.destination] : '—'}</span>
+                  </td>
+                )}
                 <td className={TD}>{i.unit ? <span className={UNIT_CHIP}>{i.unit}</span> : <span className="text-stone-600">—</span>}</td>
                 <td className={`${TD} text-right text-stone-300 tabular-nums`}>{qty(i.quantity)}</td>
+                {showWeight && <td className={`${TD} text-right text-stone-300 tabular-nums`}>{qty(i.net_weight_kg)}</td>}
                 <td className={`${TD} text-right whitespace-nowrap text-stone-300 tabular-nums`}>{i.unit_price != null ? money(i.unit_price) : '—'}</td>
                 <td className={`${TD} text-right font-semibold whitespace-nowrap text-stone-100 tabular-nums`}>{i.total != null ? money(i.total) : '—'}</td>
               </tr>

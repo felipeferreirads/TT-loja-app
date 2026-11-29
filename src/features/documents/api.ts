@@ -10,6 +10,8 @@
 import { supabase } from '../../lib/supabase'
 import { uploadFile, removeFile } from '../../lib/storage'
 import { markProductsChanged } from '../products/productsCache'
+import { catalogDisplayName } from '../products/importFromCollection'
+import { lookupMineral } from '../../lib/mineralReference'
 import type {
   Document,
   DocumentFile,
@@ -164,6 +166,55 @@ export async function deleteDocument(doc: Document): Promise<void> {
   markProductsChanged()
 }
 
+/**
+ * Liga/desliga o documento na Coleção (`in_collection`, 0203). Desligar só o
+ * esconde no catálogo: os vínculos com itens da coleção (`document_specimens`)
+ * ficam como estão, para reaparecerem se a marca voltar.
+ */
+export async function setDocumentInCollection(id: string, inCollection: boolean): Promise<void> {
+  const { error } = await supabase.from('documents').update({ in_collection: inCollection }).eq('id', id)
+  if (error) throw new Error(`Falha ao salvar documento: ${error.message}`)
+}
+
+/** Item da coleção vinculado ao documento — só o necessário para a lista somente leitura. */
+export interface LinkedSpecimen {
+  id: string
+  code_global: number | null
+  displayName: string
+  origin: string | null
+}
+
+const LINKED_SPECIMEN_SELECT = `specimen:specimens!inner(id, code_global, type, name, origin,
+  mineral_details(species), fossil_details(display_name), fossil_species(name, popular_name), meteorite_details(name))`
+
+/**
+ * Itens da coleção vinculados ao documento (`document_specimens` do catálogo).
+ * Somente leitura: o vínculo é feito no catálogo. Mesmo projeto Supabase e mesma
+ * RLS por `owner_id`, então a leitura direta funciona (como na importação).
+ */
+export async function fetchSpecimensForDocument(documentId: string): Promise<LinkedSpecimen[]> {
+  const { data, error } = await supabase
+    .from('document_specimens')
+    .select(LINKED_SPECIMEN_SELECT)
+    .eq('document_id', documentId)
+    .is('specimen.deleted_at', null)
+  if (error) throw new Error(`Falha ao carregar os itens da coleção: ${error.message}`)
+  type Row = {
+    id: string
+    code_global: number | null
+    type: Parameters<typeof catalogDisplayName>[0]['type']
+    name: string | null
+    origin: string | null
+    mineral_details: { species: string | null } | null
+    fossil_details: { display_name: string | null } | null
+    fossil_species: { name: string | null; popular_name: string | null }[]
+    meteorite_details: { name: string | null } | null
+  }
+  return (data as unknown as { specimen: Row }[])
+    .map(({ specimen: s }) => ({ id: s.id, code_global: s.code_global, displayName: catalogDisplayName(s), origin: s.origin }))
+    .sort((a, b) => (a.code_global ?? Infinity) - (b.code_global ?? Infinity))
+}
+
 // ------------------------------------------------------------------
 // document_files — galeria de PDFs/imagens, com seção e legenda.
 // ------------------------------------------------------------------
@@ -299,7 +350,19 @@ export async function fetchDocumentItems(documentId: string): Promise<DocumentIt
 
 export type DocumentItemInput = Pick<
   DocumentItem,
-  'id' | 'product_code' | 'description' | 'ncm' | 'cfop' | 'unit' | 'quantity' | 'unit_price' | 'total'
+  | 'id'
+  | 'product_code'
+  | 'description'
+  | 'ncm'
+  | 'cfop'
+  | 'unit'
+  | 'quantity'
+  | 'unit_price'
+  | 'total'
+  | 'destination'
+  | 'material_ref_id'
+  | 'material_label'
+  | 'net_weight_kg'
 >
 
 /** Grava a lista completa de linhas (posição = `sort_order`). */
@@ -313,9 +376,17 @@ export async function saveDocumentItems(documentId: string, rows: DocumentItemIn
     if (error) throw new Error(`Falha ao salvar as linhas da nota: ${error.message}`)
   }
   if (rows.length > 0) {
+    // Material em texto sem vínculo ainda: tenta achar a espécie/variedade no Atlas Mineral.
+    const resolved = await Promise.all(
+      rows.map(async (r) =>
+        r.material_ref_id || !r.material_label
+          ? r
+          : { ...r, material_ref_id: (await lookupMineral(r.material_label).catch(() => null))?.id ?? null },
+      ),
+    )
     const { error } = await supabase
       .from('document_items')
-      .upsert(rows.map((r, i) => ({ ...r, document_id: documentId, sort_order: i })), { onConflict: 'id' })
+      .upsert(resolved.map((r, i) => ({ ...r, document_id: documentId, sort_order: i })), { onConflict: 'id' })
     if (error) throw new Error(`Falha ao salvar as linhas da nota: ${error.message}`)
   }
 }

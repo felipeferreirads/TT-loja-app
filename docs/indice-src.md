@@ -140,12 +140,52 @@ Tabela COMPARTILHADA `documents` (catálogo 0203 + loja 0038): a loja lista
   se o documento também é da Coleção).
 - `nfeXml.ts` (+ teste) — leitura do XML da NF-e para preencher o documento.
 - `DocumentItemsEditor.tsx`, `totals.ts`, `documentTable.ts`,
-  `TableMoreRow.tsx` — linhas da nota, totais por moeda, tabelas.
+  `TableMoreRow.tsx` — linhas da nota, totais por moeda, tabelas. Cada linha
+  tem unidade em lista fechada, destino (revenda/coleção/uso e consumo; linha
+  nova nasce `resale`), material (texto com sugestões do Atlas Mineral; o vínculo
+  `material_ref_id` é resolvido ao salvar) e peso em kg (calculado nas unidades
+  de massa, digitado nas demais) — colunas da migration 0210 do catálogo.
+- `itemUnits.ts` (+ teste) — lista de unidades, apelidos do XML, conversão de
+  massa para kg e valores de destino. CÓPIA idêntica da do catálogo; o
+  `nfeXml.ts` usa `normalizeUnit`.
 - `TitularSelect.tsx` + `titulares.ts`, `TransportadoraSelect.tsx` +
   `transportadoras.ts` — cadastros auxiliares compartilhados.
+- `LinkedSpecimens.tsx` — bloco SOMENTE LEITURA "Itens da coleção" da ficha:
+  lê `document_specimens` do catálogo (mesmo projeto, RLS por dono); some se o
+  documento não é da Coleção e não tem vínculo. O vínculo é editado só no
+  catálogo. `api.ts` ganha `fetchSpecimensForDocument` e
+  `setDocumentInCollection`; o formulário tem a chave "Também usar na Coleção"
+  (`in_collection`), gravada à parte do `DocumentInput`. Desmarcar NÃO apaga
+  vínculos (reaparecem se a marca voltar), ao contrário de excluir o documento.
 - `PickProductsDialog.tsx` — seletor de produtos (também usado por Categorias e
   Lotes).
 - `useDocumentFileUrl.ts` — URL assinada de arquivo do bucket `documents`.
+
+## Estoque fiscal (`features/fiscalStock/`, rota `/estoque-fiscal`)
+
+Saldo em kg por material (migration 0043 da loja + 0210 do catálogo). Plano:
+`../../docs/PLANO-PAINEL-FISCAL-E-DOCUMENTOS-HIBRIDOS.md`.
+
+- `FiscalStockPage.tsx` — período (este ano, ano anterior = inventário em 31/12,
+  tudo, personalizado), aviso de dados faltando, tabela por material (saldo
+  inicial, entradas, vendas, baixas, saldo final, custo médio, valor em estoque,
+  total) com detalhe expansível dos movimentos, exportação CSV para o contador.
+  Saldo negativo aparece em vermelho (saída sem entrada do mesmo material).
+- `AdjustmentDialog.tsx` — registra baixa de peso (perda, quebra, amostra,
+  doação, uso próprio, transferência para a coleção, beneficiamento). A baixa não
+  altera `stock_quantity` dos produtos.
+- `api.ts` — chamadas das funções `store_fiscal_*` e CRUD das baixas; o material
+  da baixa é ligado ao Atlas Mineral ao salvar (`lookupMineral`).
+- `fiscalStock.ts` (+ teste) — lógica pura: tipos, períodos, formatação, totais,
+  textos do aviso de qualidade e `inventoryCsv`.
+
+Regras de cálculo (todas na view `store_fiscal_events`): entrada = linha de nota
+com destino `resale` e peso, em documento `in_store` que não é nota de venda;
+saída por venda = quantidade × (`weight_g` ou `weight_ct` × 0,2 g) do produto,
+material = mineral principal do produto; chave do material = `material_ref_id`
+do Atlas, senão o texto em minúsculas, senão "none". Variedade e espécie são
+materiais distintos (Ametista ≠ Quartzo). Custo médio = valor das entradas ÷ kg
+das entradas até a data final.
 
 ## Precificação, estatísticas, painel, empresa e lixeira
 
@@ -168,6 +208,7 @@ Tabela COMPARTILHADA `documents` (catálogo 0203 + loja 0038): a loja lista
 
 ## Componentes genéricos (`components/`)
 
+- `components/NumberInput.tsx` — invólucro do campo numérico (rótulos em PT) sobre `NumberInputBase.tsx` **[compartilhado]**; usar sempre em vez de `<input type="number">` (as setas nativas são escondidas em `index.css`). `form/Field.tsx` o usa quando `type="number"`.
 - **[compartilhado]** `ActionMenu`, `AppSelect`, `Checkbox`, `ColumnsMenu`,
   `ExpandablePillSelect`, `FilterChip`, `InfoTooltip`, `OptionSelect`,
   `PromptDialog`, `SortPill`, `SortableTh`, `ViewModeSwitch`,

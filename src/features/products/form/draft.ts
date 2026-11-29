@@ -27,6 +27,8 @@ const TEXT_FIELDS = [
   'fossil_restoration', 'fossil_host_rock', 'supplier_id', 'supplier_code', 'acquisition_date',
   // 0041 — paridade com o item da coleção.
   'supplier_text', 'supplier_storefront_id', 'geological_time_id', 'geological_time_end_id', 'fossil_age',
+  // 0044 — linha da nota de origem (rastreio do estoque fiscal).
+  'source_item_id',
 ] as const
 
 /** Atributos livres do tipo "Outro" (0041): viajam no draft como JSON (lista de {label, value}). */

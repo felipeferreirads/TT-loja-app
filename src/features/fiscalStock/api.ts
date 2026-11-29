@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import { lookupMineral } from '../../lib/mineralReference'
-import type { AdjustmentReason, FiscalEvent, FiscalQuality, FiscalStockRow } from './fiscalStock'
+import type { AdjustmentReason, FiscalEvent, FiscalLine, FiscalQuality, FiscalStockRow } from './fiscalStock'
 
 // Funções e tabela da migration 0043 (`store_fiscal_stock*`, `store_stock_adjustments`).
 // O PostgREST devolve `numeric` como número; `Number()` garante isso mesmo se vier texto.
@@ -35,6 +35,31 @@ export async function fetchFiscalDetail(key: string, from: string | null, to: st
     kg: r.kg == null ? null : n(r.kg),
     amount: n(r.amount),
     entity_id: (r.entity_id as string | null) ?? null,
+  }))
+}
+
+/** Chave do cache das linhas de origem (usada também pelo formulário de produto). */
+export const FISCAL_LINES_KEY = ['fiscal-lines'] as const
+
+export async function fetchFiscalLines(): Promise<FiscalLine[]> {
+  const { data, error } = await supabase.rpc('store_fiscal_lines')
+  if (error) throw new Error(`Falha ao carregar as linhas das notas: ${error.message}`)
+  return (data as Record<string, unknown>[]).map((r) => ({
+    item_id: r.item_id as string,
+    document_id: r.document_id as string,
+    event_date: r.event_date as string,
+    doc_label: (r.doc_label as string) ?? '',
+    description: (r.description as string) ?? '',
+    material_name: (r.material_name as string) ?? 'Sem material',
+    entry_kg: n(r.entry_kg),
+    amount: n(r.amount),
+    cost_per_kg: r.cost_per_kg == null ? null : n(r.cost_per_kg),
+    products_count: n(r.products_count),
+    products_without_weight: n(r.products_without_weight),
+    allocated_kg: n(r.allocated_kg),
+    sold_kg: n(r.sold_kg),
+    stock_kg: n(r.stock_kg),
+    bulk_kg: n(r.bulk_kg),
   }))
 }
 

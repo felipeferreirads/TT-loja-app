@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  lineOptionLabel,
+  shortDocLabel,
+  unitCostFromLine,
   adjustmentDescription,
   fiscalPeriod,
   fiscalTotals,
@@ -87,5 +90,32 @@ describe('inventoryCsv', () => {
     expect(lines[0].startsWith('Material;NCM;Saldo inicial (kg)')).toBe(true)
     expect(lines[1]).toBe('Ametista;71031000;0,000;234,490;1,500;2,000;230,990;11,0000;2540,89;1')
     expect(lines[2].startsWith('Total;')).toBe(true)
+  })
+})
+
+describe('unitCostFromLine', () => {
+  it('multiplica o custo por kg pelo peso unitário em gramas', () => {
+    expect(unitCostFromLine(11, 500, null)).toBe(5.5)
+    expect(unitCostFromLine(11, 1234, null)).toBe(13.57)
+  })
+  it('usa quilates (× 0,2 g) quando não há peso em gramas', () => {
+    expect(unitCostFromLine(1000, null, 10)).toBe(2)
+  })
+  it('devolve nulo sem custo por kg ou sem peso', () => {
+    expect(unitCostFromLine(null, 500, null)).toBeNull()
+    expect(unitCostFromLine(11, null, null)).toBeNull()
+    expect(unitCostFromLine(11, 0, 0)).toBeNull()
+  })
+})
+
+describe('rótulos de linha', () => {
+  it('shortDocLabel mantém só o número da nota', () => {
+    expect(shortDocLabel('NF 007966 · BORTOLUZZI LTDA')).toBe('NF 007966')
+    expect(shortDocLabel('NF s/n')).toBe('NF s/n')
+  })
+  it('lineOptionLabel junta nota, material e peso', () => {
+    expect(lineOptionLabel({ doc_label: 'NF 007966 · BORTOLUZZI LTDA', material_name: 'Ametista', entry_kg: 234.49 })).toBe(
+      'NF 007966 · Ametista · 234,49 kg',
+    )
   })
 })

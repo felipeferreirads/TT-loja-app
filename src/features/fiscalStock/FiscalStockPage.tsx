@@ -8,6 +8,7 @@ import { formatDate, formatMoney } from '../../lib/format'
 import { downloadCsv } from '../products/export/csv'
 import { TABLE_WRAP, TBODY_ROW, TD, TFOOT_ROW, TH, THEAD_ROW } from '../documents/documentTable'
 import { AdjustmentDialog } from './AdjustmentDialog'
+import { LinesView } from './LinesView'
 import {
   createStockAdjustment,
   deleteStockAdjustment,
@@ -40,6 +41,7 @@ const KIND_STYLE: Record<FiscalEvent['kind'], string> = {
 export function FiscalStockPage() {
   const confirm = useConfirm()
   const toast = useToast()
+  const [view, setView] = useState<'material' | 'lines'>('material')
   const [preset, setPreset] = useState<FiscalPeriodPreset>('year')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
@@ -133,7 +135,7 @@ export function FiscalStockPage() {
             baixas. O custo médio é ponderado pelas entradas até a data final; confirme o critério de valoração com o contador.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className={`flex gap-2 ${view === 'material' ? '' : 'hidden'}`}>
           <button type="button" onClick={() => setAdjusting('')} className="btn-secondary inline-flex items-center gap-1.5 text-sm">
             <PlusIcon /> Registrar baixa
           </button>
@@ -149,6 +151,25 @@ export function FiscalStockPage() {
         </div>
       </div>
 
+      <div className="flex gap-1.5">
+        {(['material', 'lines'] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => setView(v)}
+            className={`rounded-lg px-3 py-1.5 text-sm transition ${
+              view === v ? 'bg-stone-700 text-stone-100' : 'text-stone-400 hover:bg-stone-900 hover:text-stone-200'
+            }`}
+          >
+            {v === 'material' ? 'Por material' : 'Por linha da nota'}
+          </button>
+        ))}
+      </div>
+
+      {view === 'lines' ? (
+        <LinesView />
+      ) : (
+        <>
       <div className="flex flex-wrap items-end gap-2">
         {(Object.keys(FISCAL_PERIOD_LABELS) as FiscalPeriodPreset[]).map((p) => (
           <button
@@ -332,6 +353,8 @@ export function FiscalStockPage() {
 
       {adjusting != null && (
         <AdjustmentDialog initialMaterial={adjusting} onSave={handleSaveAdjustment} onClose={() => setAdjusting(null)} />
+      )}
+        </>
       )}
     </div>
   )

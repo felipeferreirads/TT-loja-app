@@ -1,6 +1,10 @@
 import { useCallback, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { TruckIcon } from '../../../components/icons'
+import { OptionSelect } from '../../../components/OptionSelect'
+import { formatMoney } from '../../../lib/format'
+import { FISCAL_LINES_KEY, fetchFiscalLines } from '../../fiscalStock/api'
+import { lineOptionLabel, unitCostFromLine } from '../../fiscalStock/fiscalStock'
 import { fetchSuppliersWithStorefronts, storefrontLabel, SUPPLIERS_WITH_STOREFRONTS_KEY } from '../../suppliers/api'
 import { SupplierPicker } from '../../suppliers/SupplierPicker'
 import type { PartyRef, ProvenanceDraft } from '../provenance'
@@ -26,6 +30,18 @@ export function AcquisitionSection({
   onProvenanceChange: (rows: ProvenanceDraft[]) => void
 }) {
   const { data: suppliers = [] } = useQuery({ queryKey: SUPPLIERS_WITH_STOREFRONTS_KEY, queryFn: fetchSuppliersWithStorefronts })
+
+  // Linha da nota de origem (0044): de onde veio o material; dá o custo por kg para o custo do produto.
+  const { data: lines = [] } = useQuery({ queryKey: FISCAL_LINES_KEY, queryFn: fetchFiscalLines })
+  const sourceLine = lines.find((l) => l.item_id === draft.source_item_id)
+  const numOrNull = (s: string | undefined) => (s && s.trim() !== '' && Number.isFinite(Number(s)) ? Number(s) : null)
+  const lineUnitCost = sourceLine ? unitCostFromLine(sourceLine.cost_per_kg, numOrNull(draft.weight_g), numOrNull(draft.weight_ct)) : null
+  const sourceOptions = [
+    { value: '', label: 'Sem origem informada' },
+    ...lines.map((l) => ({ value: l.item_id, label: lineOptionLabel(l) })),
+    // Origem gravada que já não é uma linha de revenda disponível: continua visível, não é descartada.
+    ...(draft.source_item_id && !sourceLine ? [{ value: draft.source_item_id, label: 'Linha da nota (indisponível)' }] : []),
+  ]
 
   const parties: PartyRef[] = useMemo(() => suppliers.map((s) => ({ id: s.id, name: s.name, aliases: s.aliases ?? [] })), [suppliers])
   const nameSuggestions = useCallback(
@@ -70,6 +86,32 @@ export function AcquisitionSection({
         <Field label="Código do fornecedor" value={draft.supplier_code} onChange={(v) => setMany({ supplier_code: v })} />
         <Field label="Data de aquisição" value={draft.acquisition_date} onChange={(v) => setMany({ acquisition_date: v })} type="date" />
       </div>
+
+      <Labeled label="Linha da nota de origem">
+        <div className="mt-1">
+          <OptionSelect
+            value={draft.source_item_id}
+            ariaLabel="Linha da nota de origem"
+            options={sourceOptions}
+            onChange={(v) => setMany({ source_item_id: v })}
+          />
+        </div>
+        <p className="mt-1 text-xs text-stone-500">
+          Nota de entrada de onde veio o material. Alimenta o saldo por linha no Estoque fiscal e vincula o produto ao documento.
+        </p>
+        {sourceLine && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-400">
+            {sourceLine.cost_per_kg != null && <span>Custo da linha: {formatMoney(sourceLine.cost_per_kg)}/kg.</span>}
+            {lineUnitCost != null ? (
+              <button type="button" onClick={() => setMany({ cost_price: String(lineUnitCost) })} className="btn-secondary min-h-8 px-2 py-1 text-xs">
+                Usar {formatMoney(lineUnitCost)} como custo
+              </button>
+            ) : (
+              <span>Informe o peso do produto para calcular o custo pela linha.</span>
+            )}
+          </div>
+        )}
+      </Labeled>
 
       <Labeled label="Ex-donos">
         <div className="mt-1">

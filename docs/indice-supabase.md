@@ -65,6 +65,8 @@ aplicadas nesta data; até então a tela de produtos retornava erro 400).
 
 | 0043 | Estoque fiscal: `store_stock_adjustments` (baixas de peso), view `store_fiscal_events` (`security_invoker`) e funções `store_fiscal_stock`, `store_fiscal_stock_detail`, `store_fiscal_quality` — aplicada em 28/11/2026 via `pg` (antes, validada em transação desfeita com dados de teste) |
 
+| 0044 | Rastreio por linha da nota: `store_products.source_item_id` (FK `document_items`, `on delete set null`), gatilho que vincula o produto ao documento da linha (`document_store_products`) e função `store_fiscal_lines()` — aplicada em 29/11/2026 via `pg` (antes, validada em transação desfeita com dados de teste) |
+
 Colunas de `document_items` (destino, material, peso em kg) vêm da migration
 0210 do CATÁLOGO (tabela compartilhada), aplicada em 28/11/2026; ver
 `../../docs/indice-supabase.md`.

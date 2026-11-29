@@ -176,8 +176,18 @@ Saldo em kg por material (migration 0043 da loja + 0210 do catálogo). Plano:
   altera `stock_quantity` dos produtos.
 - `api.ts` — chamadas das funções `store_fiscal_*` e CRUD das baixas; o material
   da baixa é ligado ao Atlas Mineral ao salvar (`lookupMineral`).
+- `LinesView.tsx` — aba "Por linha da nota": posição atual de cada linha de
+  revenda (entrada, convertido em produtos, vendido, em estoque, granel restante,
+  custo por kg), sem filtro de período. Dados de `store_fiscal_lines()` (0044).
 - `fiscalStock.ts` (+ teste) — lógica pura: tipos, períodos, formatação, totais,
-  textos do aviso de qualidade e `inventoryCsv`.
+  textos do aviso de qualidade, `inventoryCsv` e `unitCostFromLine`.
+
+Rastreio por linha (0044): o campo "Linha da nota de origem" fica na seção
+"Aquisição e procedência" do produto (`products/form/AcquisitionSection.tsx`,
+coluna `store_products.source_item_id`, no `draft.ts`). Escolher a linha vincula o
+produto ao documento por gatilho do banco e oferece o botão "Usar R$ X como custo"
+(custo por kg da linha × peso do produto). "Convertido" = unidades em estoque +
+vendidas × peso unitário; o saldo por material continua sendo a visão fiscal.
 
 Regras de cálculo (todas na view `store_fiscal_events`): entrada = linha de nota
 com destino `resale` e peso, em documento `in_store` que não é nota de venda;

@@ -45,6 +45,8 @@ export interface StoreProduct {
   min_stock: number | null
   notes: string | null
   source_specimen_id: string | null
+  /** Linha de nota (`document_items`) de onde o material do produto veio (0044). Nulo = sem origem informada. */
+  source_item_id: string | null
   disposition: StoreProductDisposition
 
   /** Sistema de lotes (0022) — peça = produto completo próprio, copiado do

@@ -37,7 +37,43 @@ export interface FiscalQuality {
   sale_items_without_material: number
 }
 
-export const ADJUSTMENT_REASONS = ['loss', 'breakage', 'sample', 'donation', 'own_use', 'to_collection', 'processing'] as const
+/** Linha de `store_fiscal_lines()`: posição atual de uma linha de revenda das notas de entrada. */
+export interface FiscalLine {
+  item_id: string
+  document_id: string
+  event_date: string
+  /** "NF 007966 · Fornecedor". */
+  doc_label: string
+  description: string
+  material_name: string
+  entry_kg: number
+  amount: number
+  cost_per_kg: number | null
+  products_count: number
+  products_without_weight: number
+  /** kg já convertidos em produtos (unidades em estoque + vendidas × peso unitário). */
+  allocated_kg: number
+  sold_kg: number
+  stock_kg: number
+  /** Entrada − convertido: o que ainda não virou produto. */
+  bulk_kg: number
+}
+
+/** Só o número da nota ("NF 007966"), sem o fornecedor. */
+export const shortDocLabel = (docLabel: string): string => docLabel.split(' · ')[0]
+
+/** Texto da linha em listas de escolha: nota, material e peso. */
+export const lineOptionLabel = (l: Pick<FiscalLine, 'doc_label' | 'material_name' | 'entry_kg'>): string =>
+  `${shortDocLabel(l.doc_label)} · ${l.material_name} · ${formatKg(l.entry_kg)} kg`
+
+/** Custo de uma unidade do produto pelo custo por kg da linha (R$, 2 casas); nulo sem custo ou sem peso. */
+export function unitCostFromLine(costPerKg: number | null, weightG: number | null, weightCt: number | null): number | null {
+  if (costPerKg == null) return null
+  const grams = weightG != null && weightG > 0 ? weightG : weightCt != null && weightCt > 0 ? weightCt * 0.2 : null
+  return grams == null ? null : Math.round(costPerKg * (grams / 1000) * 100) / 100
+}
+
+export const ADJUSTMENT_REASONS =['loss', 'breakage', 'sample', 'donation', 'own_use', 'to_collection', 'processing'] as const
 export type AdjustmentReason = (typeof ADJUSTMENT_REASONS)[number]
 
 export const ADJUSTMENT_REASON_LABELS: Record<AdjustmentReason, string> = {

@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { TruckIcon } from '../../../components/icons'
 import { OptionSelect } from '../../../components/OptionSelect'
+import { useToast } from '../../../components/ToastProvider'
 import { formatMoney } from '../../../lib/format'
 import { FISCAL_LINES_KEY, fetchFiscalLines } from '../../fiscalStock/api'
 import { lineOptionLabel, unitCostFromLine } from '../../fiscalStock/fiscalStock'
@@ -32,10 +33,40 @@ export function AcquisitionSection({
   const { data: suppliers = [] } = useQuery({ queryKey: SUPPLIERS_WITH_STOREFRONTS_KEY, queryFn: fetchSuppliersWithStorefronts })
 
   // Linha da nota de origem (0044): de onde veio o material; dá o custo por kg para o custo do produto.
+  const toast = useToast()
   const { data: lines = [] } = useQuery({ queryKey: FISCAL_LINES_KEY, queryFn: fetchFiscalLines })
   const sourceLine = lines.find((l) => l.item_id === draft.source_item_id)
   const numOrNull = (s: string | undefined) => (s && s.trim() !== '' && Number.isFinite(Number(s)) ? Number(s) : null)
   const lineUnitCost = sourceLine ? unitCostFromLine(sourceLine.cost_per_kg, numOrNull(draft.weight_g), numOrNull(draft.weight_ct)) : null
+  /**
+   * Escolher a linha de origem preenche, só nos campos VAZIOS do produto, o que a nota já informa:
+   * NCM, tipo fiscal (revenda), fornecedor, código do fornecedor e data de aquisição.
+   */
+  const pickSource = (v: string) => {
+    const line = lines.find((l) => l.item_id === v)
+    const fills: Draft = { source_item_id: v }
+    const filled: string[] = []
+    if (line) {
+      const isEmpty = (key: string) => !(draft[key] ?? '').trim()
+      const fill = (key: string, value: string | null | undefined, label: string) => {
+        if (value && isEmpty(key)) {
+          fills[key] = value
+          filled.push(label)
+        }
+      }
+      fill('ncm', line.ncm, 'NCM')
+      fill('fiscal_type', 'resale', 'tipo fiscal')
+      if (line.supplier_id && isEmpty('supplier_id') && isEmpty('supplier_text')) {
+        fills.supplier_id = line.supplier_id
+        fills.supplier_storefront_id = isEmpty('supplier_storefront_id') ? (line.supplier_storefront_id ?? '') : draft.supplier_storefront_id
+        filled.push('fornecedor')
+      }
+      fill('supplier_code', line.product_code, 'código do fornecedor')
+      fill('acquisition_date', line.event_date, 'data de aquisição')
+    }
+    setMany(fills)
+    if (filled.length > 0) toast.success(`Preenchido a partir da nota: ${filled.join(', ')}.`)
+  }
   const sourceOptions = [
     { value: '', label: 'Sem origem informada' },
     ...lines.map((l) => ({ value: l.item_id, label: lineOptionLabel(l) })),
@@ -93,7 +124,7 @@ export function AcquisitionSection({
             value={draft.source_item_id}
             ariaLabel="Linha da nota de origem"
             options={sourceOptions}
-            onChange={(v) => setMany({ source_item_id: v })}
+            onChange={pickSource}
           />
         </div>
         <p className="mt-1 text-xs text-stone-500">

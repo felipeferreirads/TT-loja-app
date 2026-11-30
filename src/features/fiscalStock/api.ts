@@ -52,6 +52,7 @@ export async function fetchFiscalLines(): Promise<FiscalLine[]> {
     description: (r.description as string) ?? '',
     material_name: (r.material_name as string) ?? 'Sem material',
     entry_kg: n(r.entry_kg),
+    goods_amount: n(r.goods_amount),
     amount: n(r.amount),
     cost_per_kg: r.cost_per_kg == null ? null : n(r.cost_per_kg),
     products_count: n(r.products_count),
@@ -60,6 +61,10 @@ export async function fetchFiscalLines(): Promise<FiscalLine[]> {
     sold_kg: n(r.sold_kg),
     stock_kg: n(r.stock_kg),
     bulk_kg: n(r.bulk_kg),
+    product_code: (r.product_code as string | null) ?? null,
+    ncm: (r.ncm as string | null) ?? null,
+    supplier_id: (r.supplier_id as string | null) ?? null,
+    supplier_storefront_id: (r.supplier_storefront_id as string | null) ?? null,
   }))
 }
 

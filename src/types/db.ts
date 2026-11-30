@@ -493,6 +493,12 @@ export interface Document {
   nfe_series: string | null
   nfe_key: string | null
   nfe_protocol: string | null
+  /** Natureza da operação da NF-e (`natOp`, 0211 do catálogo). */
+  operation_nature: string | null
+  /** Data de saída ou entrada da mercadoria (0211). */
+  exit_date: string | null
+  /** Forma de pagamento informada na NF-e (0211). */
+  nfe_payment_method: string | null
   supplier_tax_id: string | null
   recipient_tax_id: string | null
   item_description: string | null
@@ -608,6 +614,12 @@ export interface DocumentItem {
   material_label: string | null
   /** Peso da linha em quilos (0210): calculado pela unidade ou digitado. */
   net_weight_kg: number | null
+  /** Custo de aquisição da linha (0211): valor − desconto + frete + seguro + outras despesas + IPI + ICMS-ST. Nulo = igual ao `total`. */
+  landed_total: number | null
+  /** CST ou CSOSN do ICMS (0211). */
+  cst: string | null
+  /** Alíquota do ICMS em % (0211). */
+  icms_rate: number | null
   created_at: string
   updated_at: string
 }

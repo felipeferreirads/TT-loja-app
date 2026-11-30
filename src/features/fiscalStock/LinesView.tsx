@@ -53,7 +53,7 @@ export function LinesView() {
               <th className={`${TH} text-right`}>Vendido (kg)</th>
               <th className={`${TH} text-right`}>Em estoque (kg)</th>
               <th className={`${TH} text-right`}>Granel restante (kg)</th>
-              <th className={`${TH} text-right`}>Custo (R$/kg)</th>
+              <th className={`${TH} text-right`}>Custo de aquisição (R$/kg)</th>
               <th className={`${TH} text-right`}>Produtos</th>
             </tr>
           </thead>

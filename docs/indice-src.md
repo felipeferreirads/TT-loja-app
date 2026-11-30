@@ -145,6 +145,11 @@ Tabela COMPARTILHADA `documents` (catálogo 0203 + loja 0038): a loja lista
   nova nasce `resale`), material (texto com sugestões do Atlas Mineral; o vínculo
   `material_ref_id` é resolvido ao salvar) e peso em kg (calculado nas unidades
   de massa, digitado nas demais) — colunas da migration 0210 do catálogo.
+- `nfeAllocation.ts`, `supplierFromNfe.ts` (+ testes), `nfeXml.ts` — CÓPIAS do
+  catálogo (custo de aquisição por linha, rateio de frete e impostos, CST/ICMS,
+  natOp, data de saída, forma de pagamento, complemento do fornecedor pelos dados
+  do emitente). O editor de linhas e o formulário seguem o catálogo (botão
+  "Ratear", aviso de chave de acesso repetida, `findDocumentByNfeKey`).
 - `itemUnits.ts` (+ teste) — lista de unidades, apelidos do XML, conversão de
   massa para kg e valores de destino. CÓPIA idêntica da do catálogo; o
   `nfeXml.ts` usa `normalizeUnit`.
@@ -186,7 +191,10 @@ Rastreio por linha (0044): o campo "Linha da nota de origem" fica na seção
 "Aquisição e procedência" do produto (`products/form/AcquisitionSection.tsx`,
 coluna `store_products.source_item_id`, no `draft.ts`). Escolher a linha vincula o
 produto ao documento por gatilho do banco e oferece o botão "Usar R$ X como custo"
-(custo por kg da linha × peso do produto). "Convertido" = unidades em estoque +
+(custo por kg da linha × peso do produto). Escolher a linha também preenche, só nos
+campos vazios, NCM, tipo fiscal (revenda), fornecedor, código do fornecedor e data de
+aquisição (`pickSource`). O custo por kg usa o custo de aquisição (frete e impostos
+inclusos, 0045). "Convertido" = unidades em estoque +
 vendidas × peso unitário; o saldo por material continua sendo a visão fiscal.
 
 Regras de cálculo (todas na view `store_fiscal_events`): entrada = linha de nota

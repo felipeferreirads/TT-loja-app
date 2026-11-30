@@ -47,7 +47,11 @@ export interface FiscalLine {
   description: string
   material_name: string
   entry_kg: number
+  /** Valor da linha na nota. */
+  goods_amount: number
+  /** Custo de aquisição da linha (valor com frete e impostos, menos desconto; sem acréscimos = o valor da linha). */
   amount: number
+  /** Custo de aquisição por kg. */
   cost_per_kg: number | null
   products_count: number
   products_without_weight: number
@@ -57,6 +61,11 @@ export interface FiscalLine {
   stock_kg: number
   /** Entrada − convertido: o que ainda não virou produto. */
   bulk_kg: number
+  /** Dados da linha que o produto herda ao escolher esta origem (0045). */
+  product_code: string | null
+  ncm: string | null
+  supplier_id: string | null
+  supplier_storefront_id: string | null
 }
 
 /** Só o número da nota ("NF 007966"), sem o fornecedor. */

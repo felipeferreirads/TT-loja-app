@@ -50,6 +50,9 @@ describe('parseNfeXml', () => {
       quantity: 234.49,
       unit_price: 11,
       total: 2579.39,
+      cst: null,
+      icms_rate: null,
+      landed_total: null,
     })
     expect(d.items[1].product_code).toBe('A&B')
     expect(d.items[1].description).toBe('GEODO "CAPELA"')
@@ -67,8 +70,71 @@ describe('parseNfeXml', () => {
     expect(p.items).toEqual([])
   })
 
+  it('natureza da operação e dados de pagamento ausentes ficam nulos', () => {
+    expect(d.operationNature).toBe('Venda de Mercadorias para Outros Estados')
+    expect(d.exitDate).toBeNull()
+    expect(d.paymentMethod).toBeNull()
+    expect(d.issuer.stateRegistration).toBeNull()
+  })
+
   it('recusa arquivo que não é NF-e', () => {
     expect(isNfeXml('<xml><a/></xml>')).toBe(false)
     expect(() => parseNfeXml('<xml><a/></xml>')).toThrow()
+  })
+})
+
+// Nota com acréscimos e desconto por linha, CST/ICMS, emitente completo e pagamento.
+const XML_EXTRAS = `<nfeProc><NFe><infNFe Id="NFe${'2'.repeat(44)}">
+<ide><natOp>Compra para comercialização</natOp><nNF>10</nNF><dhEmi>2026-11-20T10:00:00-03:00</dhEmi><dhSaiEnt>2026-11-21T08:00:00-03:00</dhSaiEnt></ide>
+<emit><CNPJ>11222333000181</CNPJ><xNome>Fornecedor X Ltda</xNome><xFant>Forn X</xFant>
+<enderEmit><xLgr>Rua A</xLgr><nro>10</nro><xCpl>Sala 2</xCpl><xBairro>Centro</xBairro><cMun>4320909</cMun><xMun>Soledade</xMun><UF>RS</UF><CEP>99300000</CEP></enderEmit>
+<IE>0123456789</IE></emit>
+<det nItem="1"><prod><cProd>1</cProd><xProd>Lote A</xProd><NCM>71031000</NCM><CFOP>5102</CFOP><uCom>KGS</uCom><qCom>10</qCom><vUnCom>100</vUnCom>
+<vProd>1000.00</vProd><vFrete>50.00</vFrete><vDesc>20.00</vDesc></prod>
+<imposto><ICMS><ICMS10><orig>0</orig><CST>10</CST><pICMS>12.00</pICMS><vICMSST>30.00</vICMSST></ICMS10></ICMS><IPI><IPITrib><CST>50</CST><vIPI>15.00</vIPI></IPITrib></IPI></imposto></det>
+<total><ICMSTot><vProd>1000.00</vProd><vFrete>50.00</vFrete><vNF>1075.00</vNF></ICMSTot></total>
+<pag><detPag><tPag>15</tPag><vPag>1075.00</vPag></detPag></pag>
+</infNFe></NFe></nfeProc>`
+
+// Frete só no total da nota: rateado pelo valor das linhas.
+const XML_FREIGHT_TOTAL = `<nfeProc><NFe><infNFe Id="NFe${'3'.repeat(44)}"><ide><nNF>11</nNF></ide>
+<det nItem="1"><prod><xProd>A</xProd><uCom>UN</uCom><qCom>1</qCom><vProd>600.00</vProd></prod></det>
+<det nItem="2"><prod><xProd>B</xProd><uCom>UN</uCom><qCom>1</qCom><vProd>400.00</vProd></prod></det>
+<total><ICMSTot><vProd>1000.00</vProd><vFrete>100.00</vFrete><vNF>1100.00</vNF></ICMSTot></total>
+</infNFe></NFe></nfeProc>`
+
+describe('parseNfeXml — custo de aquisição e dados extras', () => {
+  const d = parseNfeXml(XML_EXTRAS)
+
+  it('custo da linha = valor − desconto + frete + IPI + ICMS-ST; lê CST e alíquota', () => {
+    expect(d.items[0].landed_total).toBe(1075)
+    expect(d.items[0].cst).toBe('10')
+    expect(d.items[0].icms_rate).toBe(12)
+    expect(d.items[0].unit).toBe('KG')
+  })
+
+  it('lê natureza da operação, data de saída e forma de pagamento', () => {
+    expect(d.operationNature).toBe('Compra para comercialização')
+    expect(d.exitDate).toBe('2026-11-21')
+    expect(d.paymentMethod).toBe('Boleto bancário')
+  })
+
+  it('lê os dados do emitente', () => {
+    expect(d.issuer).toEqual({
+      tradeName: 'Forn X',
+      stateRegistration: '0123456789',
+      zip: '99300000',
+      street: 'Rua A',
+      number: '10',
+      complement: 'Sala 2',
+      district: 'Centro',
+      city: 'Soledade',
+      state: 'RS',
+    })
+  })
+
+  it('frete só no total da nota é rateado pelo valor das linhas', () => {
+    const p = parseNfeXml(XML_FREIGHT_TOTAL)
+    expect(p.items.map((i) => i.landed_total)).toEqual([660, 440])
   })
 })

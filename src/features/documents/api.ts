@@ -73,6 +73,9 @@ export function emptyDocumentInput(): DocumentInput {
     nfe_series: null,
     nfe_key: null,
     nfe_protocol: null,
+    operation_nature: null,
+    exit_date: null,
+    nfe_payment_method: null,
     supplier_tax_id: null,
     recipient_tax_id: null,
     item_description: null,
@@ -117,7 +120,7 @@ export async function createDocument(input: DocumentInput): Promise<string> {
     .insert({ ...input, year: documentYear(input), in_store: true, in_collection: false })
     .select('id')
     .single()
-  if (error) throw new Error(`Falha ao criar documento: ${error.message}`)
+  if (error) throw documentSaveError(error, 'Falha ao criar documento')
   return data.id as string
 }
 
@@ -126,7 +129,32 @@ export async function updateDocument(id: string, input: DocumentInput): Promise<
     .from('documents')
     .update({ ...input, year: documentYear(input) })
     .eq('id', id)
-  if (error) throw new Error(`Falha ao salvar documento: ${error.message}`)
+  if (error) throw documentSaveError(error, 'Falha ao salvar documento')
+}
+
+/** Chave de acesso repetida (índice único `documents_nfe_key_unique`, 0211 do catálogo) vira uma mensagem clara. */
+function documentSaveError(error: { code?: string; message: string }, prefix: string): Error {
+  if (error.code === '23505' && error.message.includes('nfe_key')) {
+    return new Error('Já existe um documento com esta chave de acesso. Abra o documento existente em vez de cadastrar a nota de novo.')
+  }
+  return new Error(`${prefix}: ${error.message}`)
+}
+
+/** Outro documento vivo com a mesma chave de acesso da NF-e (índice único, 0211); `excludeId` ignora o próprio documento. */
+export async function findDocumentByNfeKey(
+  key: string,
+  excludeId?: string,
+): Promise<Pick<Document, 'id' | 'nfe_number' | 'supplier_name' | 'in_collection' | 'in_store'> | null> {
+  let query = supabase
+    .from('documents')
+    .select('id, nfe_number, supplier_name, in_collection, in_store')
+    .eq('nfe_key', key)
+    .is('deleted_at', null)
+    .limit(1)
+  if (excludeId) query = query.neq('id', excludeId)
+  const { data, error } = await query
+  if (error) throw new Error(`Falha ao verificar a chave de acesso: ${error.message}`)
+  return data[0] ?? null
 }
 
 /** Sobe o XML da NF-e (dado estruturado, à parte da galeria de arquivos). */
@@ -363,6 +391,9 @@ export type DocumentItemInput = Pick<
   | 'material_ref_id'
   | 'material_label'
   | 'net_weight_kg'
+  | 'landed_total'
+  | 'cst'
+  | 'icms_rate'
 >
 
 /** Grava a lista completa de linhas (posição = `sort_order`). */

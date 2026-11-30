@@ -19,7 +19,8 @@ import { useFileDrop } from '../../lib/useFileDrop'
 import { runWithConcurrency } from '../../lib/concurrency'
 import { formatMoney } from '../../lib/format'
 import { useCoverUrls, useProducts } from '../products/queries'
-import { fetchSuppliers, createSupplier, type StoreSupplierInput } from '../suppliers/api'
+import { fetchSuppliers, createSupplier, updateSupplier, type StoreSupplierInput } from '../suppliers/api'
+import { supplierPatchFromNfe } from './supplierFromNfe'
 import { SupplierFormDialog } from '../suppliers/SupplierFormDialog'
 import { fetchSales } from '../sales/api'
 import { PickProductsDialog } from './PickProductsDialog'
@@ -37,6 +38,7 @@ import {
   deleteDocumentFile,
   documentYear,
   fetchDocument,
+  findDocumentByNfeKey,
   fetchDocumentFiles,
   fetchDocumentPayments,
   fetchDocumentItems,
@@ -104,6 +106,9 @@ interface FormState {
   nfe_series: string
   nfe_key: string
   nfe_protocol: string
+  operation_nature: string
+  exit_date: string
+  nfe_payment_method: string
   supplier_tax_id: string
   recipient_tax_id: string
   item_description: string
@@ -155,6 +160,9 @@ const EMPTY: FormState = {
   nfe_series: '',
   nfe_key: '',
   nfe_protocol: '',
+  operation_nature: '',
+  exit_date: '',
+  nfe_payment_method: '',
   supplier_tax_id: '',
   recipient_tax_id: '',
   item_description: '',
@@ -223,6 +231,9 @@ function fromDocument(d: Document): FormState {
     nfe_series: d.nfe_series ?? '',
     nfe_key: d.nfe_key ?? '',
     nfe_protocol: d.nfe_protocol ?? '',
+    operation_nature: d.operation_nature ?? '',
+    exit_date: d.exit_date ?? '',
+    nfe_payment_method: d.nfe_payment_method ?? '',
     supplier_tax_id: d.supplier_tax_id ?? '',
     recipient_tax_id: d.recipient_tax_id ?? '',
     item_description: d.item_description ?? '',
@@ -620,9 +631,20 @@ function DocumentForm() {
    * atuais depois de confirmar, se houver alguma preenchida.
    */
   const applyNfe = async (d: NfeData) => {
+    // A mesma chave de acesso não pode estar em dois documentos (índice único, 0211 do catálogo): avisa antes de preencher.
+    if (d.key) {
+      const dup = await findDocumentByNfeKey(d.key, id)
+      if (dup) {
+        const where = dup.in_store
+          ? 'Abra o documento existente.'
+          : 'Ela pertence à Coleção. Para usá-la na Loja, abra o documento no catálogo e ligue "Também usar no App Loja".'
+        await alert(`Esta NF-e já está cadastrada (NF ${dup.nfe_number ?? d.number ?? ''}, ${dup.supplier_name ?? ''}). O XML não foi aplicado. ${where}`)
+        return
+      }
+    }
     const patch: Partial<FormState> = { has_nfe: true }
     let changed = !f.has_nfe
-    const fill = (key: 'nfe_number' | 'nfe_series' | 'nfe_key' | 'nfe_protocol' | 'issue_date' | 'document_date' | 'supplier_name' | 'supplier_tax_id' | 'recipient_tax_id' | 'general_notes', value: string | null) => {
+    const fill = (key: 'nfe_number' | 'nfe_series' | 'nfe_key' | 'nfe_protocol' | 'issue_date' | 'document_date' | 'supplier_name' | 'supplier_tax_id' | 'recipient_tax_id' | 'general_notes' | 'operation_nature' | 'exit_date' | 'nfe_payment_method', value: string | null) => {
       if (value && !f[key].trim()) {
         patch[key] = value
         changed = true
@@ -639,6 +661,9 @@ function DocumentForm() {
     fill('supplier_tax_id', taxId(d.issuerTaxId))
     fill('recipient_tax_id', taxId(d.recipientTaxId))
     fill('general_notes', d.additionalInfo)
+    fill('operation_nature', d.operationNature)
+    fill('exit_date', d.exitDate)
+    fill('nfe_payment_method', d.paymentMethod)
     if (!f.supplier_id && d.issuerTaxId) {
       const match = (suppliers ?? []).find((s) => s.tax_id && s.tax_id.replace(/\D/g, '') === d.issuerTaxId)
       if (match) patch.supplier_id = match.id
@@ -661,6 +686,22 @@ function DocumentForm() {
       if (!hasLines || (await confirm(count === 1 ? 'Substituir as linhas atuais pela linha do XML?' : `Substituir as linhas atuais pelas ${count} linhas do XML?`))) {
         setItems(d.items.map((i) => itemRowFrom(i)))
         changed = true
+      }
+    }
+    // Fornecedor cadastrado: oferece completar só os campos vazios (inscrição estadual, endereço) com os dados do emitente.
+    const supplier = (suppliers ?? []).find((s) => s.id === (f.supplier_id || patch.supplier_id))
+    if (supplier) {
+      const { patch: supplierPatch, labels } = supplierPatchFromNfe(supplier, d.issuer)
+      if (
+        labels.length > 0 &&
+        (await confirm(`Completar o cadastro de ${supplier.name} com os dados da nota? Serão preenchidos só os campos vazios: ${labels.join(', ')}.`))
+      ) {
+        try {
+          await updateSupplier(supplier.id, supplierPatch)
+          queryClient.invalidateQueries({ queryKey: ['suppliers'] })
+        } catch (err) {
+          await alert(err instanceof Error ? err.message : String(err))
+        }
       }
     }
     await alert(changed ? 'Dados do XML aplicados aos campos vazios.' : 'Os campos já estavam preenchidos. Nada foi alterado.')
@@ -719,6 +760,9 @@ function DocumentForm() {
         nfe_series: f.has_nfe ? txt(f.nfe_series) : null,
         nfe_key: f.has_nfe ? txt(f.nfe_key) : null,
         nfe_protocol: f.has_nfe ? txt(f.nfe_protocol) : null,
+        operation_nature: f.has_nfe ? txt(f.operation_nature) : null,
+        exit_date: f.has_nfe ? f.exit_date || null : null,
+        nfe_payment_method: f.has_nfe ? txt(f.nfe_payment_method) : null,
         supplier_tax_id: f.has_nfe ? txt(f.supplier_tax_id) : null,
         recipient_tax_id: f.has_nfe ? txt(f.recipient_tax_id) : null,
         item_description: f.has_nfe ? txt(f.item_description) : null,
@@ -991,6 +1035,17 @@ function DocumentForm() {
               className="input"
             />
           </Field>
+          <Field label={'Natureza da operação'}>
+            <input value={f.operation_nature} onChange={(e) => set({ operation_nature: e.target.value })} className="input" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={'Data de saída ou entrada'}>
+              <input type="date" value={f.exit_date} onChange={(e) => set({ exit_date: e.target.value })} className="input" />
+            </Field>
+            <Field label={'Forma de pagamento'}>
+              <input value={f.nfe_payment_method} onChange={(e) => set({ nfe_payment_method: e.target.value })} className="input" />
+            </Field>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label={'CNPJ do fornecedor'}>
               <input
@@ -1007,7 +1062,11 @@ function DocumentForm() {
               />
             </Field>
           </div>
-          <DocumentItemsEditor rows={items} onChange={setItems} />
+          <DocumentItemsEditor
+            rows={items}
+            onChange={setItems}
+            allocatable={f.amounts_currency === 'BRL' ? (num(f.freight_amount) ?? 0) + (num(f.fees_amount) ?? 0) : null}
+          />
           <Field label={'Valor atribuído à peça (R$)'}>
             <input
               inputMode="decimal"

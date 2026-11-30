@@ -6,6 +6,7 @@
 // COPIADO do catálogo pessoal (`src/features/documents/nfeXml.ts`) — correção
 // lá vale aqui também (e vice-versa).
 import { normalizeUnit } from './itemUnits'
+import { allocateExtras, landedCost } from './nfeAllocation'
 
 /** Uma linha do quadro "Dados dos produtos" (elemento `det/prod`). */
 export interface NfeItem {
@@ -17,6 +18,46 @@ export interface NfeItem {
   quantity: number | null
   unit_price: number | null
   total: number | null
+  /** CST ou CSOSN do ICMS. */
+  cst: string | null
+  /** Alíquota do ICMS (%). */
+  icms_rate: number | null
+  /** Custo de aquisição: valor − desconto + frete + seguro + outras despesas + IPI + ICMS-ST. Nulo quando não há acréscimo nem desconto. */
+  landed_total: number | null
+}
+
+/** Emitente da nota (fornecedor, numa nota de compra) — dados que completam o cadastro. */
+export interface NfeIssuer {
+  tradeName: string | null
+  stateRegistration: string | null
+  zip: string | null
+  street: string | null
+  number: string | null
+  complement: string | null
+  district: string | null
+  city: string | null
+  /** Sigla da UF (`MG`). */
+  state: string | null
+}
+
+/** Formas de pagamento da NF-e (`tPag`). */
+const PAYMENT_METHODS: Record<string, string> = {
+  '01': 'Dinheiro',
+  '02': 'Cheque',
+  '03': 'Cartão de crédito',
+  '04': 'Cartão de débito',
+  '05': 'Crédito loja',
+  '10': 'Vale alimentação',
+  '11': 'Vale refeição',
+  '12': 'Vale presente',
+  '13': 'Vale combustível',
+  '15': 'Boleto bancário',
+  '16': 'Depósito bancário',
+  '17': 'PIX',
+  '18': 'Transferência bancária',
+  '19': 'Programa de fidelidade',
+  '90': 'Sem pagamento',
+  '99': 'Outros',
 }
 
 export interface NfeData {
@@ -46,6 +87,13 @@ export interface NfeData {
   carrierName: string | null
   /** Informações complementares (`infAdic/infCpl`). */
   additionalInfo: string | null
+  /** Natureza da operação (`ide/natOp`). */
+  operationNature: string | null
+  /** Data de saída ou entrada da mercadoria, `YYYY-MM-DD`. */
+  exitDate: string | null
+  /** Forma de pagamento (`pag/detPag/tPag`) por extenso. */
+  paymentMethod: string | null
+  issuer: NfeIssuer
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
@@ -112,13 +160,26 @@ export function parseNfeXml(xml: string): NfeData {
 
   const ide = block(inf, 'ide')
   const emit = block(inf, 'emit')
+  const enderEmit = block(emit, 'enderEmit')
   const dest = block(inf, 'dest')
   const tot = block(block(inf, 'total'), 'ICMSTot')
   const transp = block(inf, 'transp')
   const rawDate = text(ide, 'dhEmi') ?? text(ide, 'dEmi')
 
+  const lineExtras: { freight: number; insurance: number; other: number }[] = []
   const items: NfeItem[] = blocks(inf, 'det').map((det) => {
     const prod = block(det, 'prod')
+    const imposto = block(det, 'imposto')
+    const icms = block(imposto, 'ICMS')
+    const total = number(prod, 'vProd')
+    const freight = number(prod, 'vFrete') ?? 0
+    const insurance = number(prod, 'vSeg') ?? 0
+    const other = number(prod, 'vOutro') ?? 0
+    const discount = number(prod, 'vDesc') ?? 0
+    const ipi = number(block(imposto, 'IPI'), 'vIPI') ?? 0
+    const icmsSt = number(icms, 'vICMSST') ?? 0
+    lineExtras.push({ freight, insurance, other })
+    const adjusted = freight + insurance + other + ipi + icmsSt - discount
     return {
       product_code: text(prod, 'cProd'),
       description: text(prod, 'xProd'),
@@ -127,9 +188,25 @@ export function parseNfeXml(xml: string): NfeData {
       unit: normalizeUnit(text(prod, 'uCom')),
       quantity: number(prod, 'qCom'),
       unit_price: number(prod, 'vUnCom'),
-      total: number(prod, 'vProd'),
+      total,
+      cst: text(icms, 'CST') ?? text(icms, 'CSOSN'),
+      icms_rate: number(icms, 'pICMS'),
+      landed_total:
+        total == null || adjusted === 0 ? null : landedCost({ total, discount, freight, insurance, other, ipi, icmsSt }),
     }
   })
+
+  // Frete, seguro e outras despesas só no total da nota (não por linha): ratear pelo valor das linhas.
+  const docExtras = (number(tot, 'vFrete') ?? 0) + (number(tot, 'vSeg') ?? 0) + (number(tot, 'vOutro') ?? 0)
+  const lineExtrasSum = lineExtras.reduce((a, l) => a + l.freight + l.insurance + l.other, 0)
+  if (docExtras > 0 && lineExtrasSum === 0) {
+    const shares = allocateExtras(items.map((i) => ({ total: i.total, weightKg: null })), docExtras, 'value')
+    if (shares) {
+      items.forEach((it, idx) => {
+        if (it.total != null) it.landed_total = round2((it.landed_total ?? it.total) + shares[idx])
+      })
+    }
+  }
 
   return {
     key: digits(text(prot, 'chNFe')) ?? idKey,
@@ -152,6 +229,20 @@ export function parseNfeXml(xml: string): NfeData {
     invoiceTotal: number(tot, 'vNF'),
     carrierName: text(block(transp, 'transporta'), 'xNome'),
     additionalInfo: text(block(inf, 'infAdic'), 'infCpl'),
+    operationNature: text(ide, 'natOp'),
+    exitDate: ((v) => (v ? v.slice(0, 10) : null))(text(ide, 'dhSaiEnt') ?? text(ide, 'dSaiEnt')),
+    paymentMethod: ((code) => (code ? (PAYMENT_METHODS[code] ?? null) : null))(text(block(block(inf, 'pag'), 'detPag'), 'tPag')),
+    issuer: {
+      tradeName: text(emit, 'xFant'),
+      stateRegistration: text(emit, 'IE'),
+      zip: digits(text(enderEmit, 'CEP')),
+      street: text(enderEmit, 'xLgr'),
+      number: text(enderEmit, 'nro'),
+      complement: text(enderEmit, 'xCpl'),
+      district: text(enderEmit, 'xBairro'),
+      city: text(enderEmit, 'xMun'),
+      state: text(enderEmit, 'UF'),
+    },
   }
 }
 

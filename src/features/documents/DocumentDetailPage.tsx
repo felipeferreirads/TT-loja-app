@@ -233,6 +233,9 @@ function DocumentDetail() {
               ['Data de emissão', d.issue_date ? formatDate(d.issue_date) : null],
               ['Chave de acesso', d.nfe_key && <span className="font-mono text-xs break-all">{d.nfe_key}</span>, true],
               ['Protocolo de autorização', d.nfe_protocol && <span className="font-mono">{d.nfe_protocol}</span>],
+              ['Natureza da operação', d.operation_nature],
+              ['Data de saída ou entrada', d.exit_date ? formatDate(d.exit_date) : null],
+              ['Forma de pagamento', d.nfe_payment_method],
               ['CNPJ do fornecedor', d.supplier_tax_id],
               ['CPF/CNPJ destinatário', d.recipient_tax_id],
               [

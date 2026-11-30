@@ -1,6 +1,7 @@
 // Copiado do catálogo pessoal (`src/features/documents/DocumentItemsEditor.tsx`), sem i18n.
-import type { ReactNode } from 'react'
-import { useConfirm } from '../../components/DialogProvider'
+import { useState, type ReactNode } from 'react'
+import { useAlert, useConfirm } from '../../components/DialogProvider'
+import { allocateExtras, type AllocationBasis } from './nfeAllocation'
 import { PlusIcon, TrashIcon } from '../../components/icons'
 import { formatMoney } from '../../lib/format'
 import { OptionSelect } from '../../components/OptionSelect'
@@ -31,6 +32,10 @@ export interface ItemRow {
   material_ref_id: string
   /** Só vale para unidade que não é de massa; nas de massa o peso é calculado. */
   net_weight_kg: string
+  /** Custo de aquisição da linha (com frete e impostos); vazio = igual ao valor total. */
+  landed_total: string
+  cst: string
+  icms_rate: string
 }
 
 /** Destino de uma linha nova. Na loja a linha nasce como revenda (o painel fiscal só conta revenda). */
@@ -50,6 +55,9 @@ export const newItemRow = (): ItemRow => ({
   material_label: '',
   material_ref_id: '',
   net_weight_kg: '',
+  landed_total: '',
+  cst: '',
+  icms_rate: '',
 })
 
 const fetchMaterialSuggestions = (q: string) => searchMineralNames(q)
@@ -92,6 +100,9 @@ export function itemRowFrom(i: DocumentItem | NfeItem, id: string = 'id' in i ? 
     material_label: saved?.material_label ?? '',
     material_ref_id: saved?.material_ref_id ?? '',
     net_weight_kg: numStr(saved?.net_weight_kg ?? null),
+    landed_total: numStr(i.landed_total),
+    cst: i.cst ?? '',
+    icms_rate: numStr(i.icms_rate),
     id,
     product_code: i.product_code ?? '',
     description: i.description ?? '',
@@ -145,6 +156,9 @@ export function itemInputs(rows: ItemRow[]): DocumentItemInput[] {
     material_label: txt(r.material_label),
     material_ref_id: txt(r.material_label) ? r.material_ref_id || null : null,
     net_weight_kg: itemWeightKg(r),
+    landed_total: num(r.landed_total),
+    cst: txt(r.cst)?.toUpperCase() ?? null,
+    icms_rate: num(r.icms_rate),
   }))
 }
 
@@ -155,8 +169,46 @@ export function itemsSum(rows: Pick<DocumentItemInput, 'total'>[]): number | nul
 }
 
 /** Editor das linhas de produto da NF-e (quadro "Dados dos produtos" do DANFE). */
-export function DocumentItemsEditor({ rows, onChange }: { rows: ItemRow[]; onChange: (rows: ItemRow[]) => void }) {
+export function DocumentItemsEditor({
+  rows,
+  onChange,
+  allocatable = null,
+}: {
+  rows: ItemRow[]
+  onChange: (rows: ItemRow[]) => void
+  /** Frete + impostos e taxas do documento (R$) disponíveis para ratear nas linhas; nulo = sem valor ou moeda diferente de R$. */
+  allocatable?: number | null
+}) {
   const confirm = useConfirm()
+  const alert = useAlert()
+  const [basis, setBasis] = useState<AllocationBasis>('value')
+
+  /** Soma o frete e os impostos do documento ao valor de cada linha (custo de aquisição), pelo valor ou pelo peso. */
+  const handleAllocate = async () => {
+    if (allocatable == null || allocatable <= 0) return
+    const filled = rows.filter(itemRowFilled)
+    const lineTotal = (r: ItemRow) => num(r.total) ?? computedItemTotal(r)
+    const shares = allocateExtras(
+      filled.map((r) => ({ total: lineTotal(r), weightKg: itemWeightKg(r) })),
+      allocatable,
+      basis,
+    )
+    if (!shares) {
+      await alert(
+        basis === 'weight'
+          ? 'Para ratear pelo peso, todas as linhas precisam ter peso em kg.'
+          : 'Para ratear pelo valor, as linhas precisam ter valor total ou quantidade e valor unitário.',
+      )
+      return
+    }
+    if (filled.some((r) => r.landed_total.trim() !== '') && !(await confirm('Substituir o custo de aquisição já preenchido nas linhas?'))) return
+    let idx = 0
+    onChange(
+      rows.map((r) =>
+        itemRowFilled(r) ? { ...r, landed_total: String(Math.round(((lineTotal(r) ?? 0) + shares[idx++]) * 100) / 100) } : r,
+      ),
+    )
+  }
   const setRow = (id: string, patch: Partial<ItemRow>) => onChange(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   const total = itemsSum(itemInputs(rows))
   const unitOptions = (current: string) => [
@@ -273,9 +325,49 @@ export function DocumentItemsEditor({ rows, onChange }: { rows: ItemRow[]; onCha
                 />
               </ItemField>
             </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <ItemField label={'Custo de aquisição (R$)'}>
+                <input
+                  inputMode="decimal"
+                  value={r.landed_total}
+                  onChange={(e) => setRow(r.id, { landed_total: e.target.value })}
+                  placeholder={(num(r.total) ?? auto)?.toString()}
+                  title={'Valor da linha com frete, seguro, IPI, ICMS-ST e outras despesas, menos o desconto. Vazio: igual ao valor total.'}
+                  className="input"
+                />
+              </ItemField>
+              <ItemField label={'CST / CSOSN'}>
+                <input
+                  value={r.cst}
+                  onChange={(e) => setRow(r.id, { cst: e.target.value.replace(/[^0-9a-zA-Z]/g, '').slice(0, 3) })}
+                  className="input font-mono"
+                />
+              </ItemField>
+              <ItemField label={'ICMS (%)'}>
+                <input inputMode="decimal" value={r.icms_rate} onChange={(e) => setRow(r.id, { icms_rate: e.target.value })} className="input" />
+              </ItemField>
+            </div>
           </div>
         )
       })}
+      {allocatable != null && allocatable > 0 && rows.some(itemRowFilled) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-stone-900/60 px-3 py-2 text-xs text-stone-400">
+          <span>{`Ratear ${formatMoney(allocatable, 'BRL')} de frete e impostos nas linhas:`}</span>
+          {(['value', 'weight'] as const).map((b) => (
+            <button
+              key={b}
+              type="button"
+              onClick={() => setBasis(b)}
+              className={`rounded-full px-2.5 py-0.5 transition ${basis === b ? 'bg-amber-600 text-white' : 'bg-stone-800 text-stone-300 hover:bg-stone-700'}`}
+            >
+              {b === 'value' ? 'Pelo valor' : 'Pelo peso'}
+            </button>
+          ))}
+          <button type="button" onClick={() => void handleAllocate()} className="btn-secondary min-h-8 px-2 py-1 text-xs">
+            {'Ratear'}
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={() => onChange([...rows, newItemRow()])} className="btn-secondary inline-flex items-center gap-1.5 text-sm">
           <PlusIcon /> {'Adicionar linha'}
@@ -308,12 +400,14 @@ export function DocumentItemsTable({ items, money }: { items: DocumentItem[]; mo
   const qty = (n: number | null) => (n == null ? '—' : n.toLocaleString('pt-BR', { maximumFractionDigits: 4 }))
   const showCode = items.some((i) => i.product_code)
   // NCM e CFOP dividem uma coluna (um sobre o outro) para a tabela caber na página.
-  const showFiscal = items.some((i) => i.ncm || i.cfop)
+  const showFiscal = items.some((i) => i.ncm || i.cfop || i.cst)
+  // Custo de aquisição só aparece quando difere do valor da linha (há frete, impostos ou desconto).
+  const showLanded = items.some((i) => i.landed_total != null && i.landed_total !== i.total)
   // Material e destino também dividem uma coluna; o peso em kg só aparece se alguma linha o tem.
   const showMaterial = items.some((i) => i.material_label || i.destination)
   const showWeight = items.some((i) => i.net_weight_kg != null)
   // Colunas antes do total: descrição, unidade, quantidade, valor unitário e as opcionais.
-  const leadingCols = 4 + Number(showCode) + Number(showFiscal) + Number(showMaterial) + Number(showWeight)
+  const leadingCols = 4 + Number(showCode) + Number(showFiscal) + Number(showMaterial) + Number(showWeight) + Number(showLanded)
   const mono = `${TD} font-mono text-xs text-stone-400`
   return (
     <div className="mt-4">
@@ -330,6 +424,7 @@ export function DocumentItemsTable({ items, money }: { items: DocumentItem[]; mo
               <th className={`${TH} text-right`}>{'Quantidade'}</th>
               {showWeight && <th className={`${TH} text-right`}>{'Peso (kg)'}</th>}
               <th className={`${TH} text-right`}>{'Valor unitário'}</th>
+              {showLanded && <th className={`${TH} text-right`}>{'Custo de aquisição'}</th>}
               <th className={`${TH} text-right`}>{'Valor total'}</th>
             </tr>
           </thead>
@@ -342,6 +437,13 @@ export function DocumentItemsTable({ items, money }: { items: DocumentItem[]; mo
                   <td className={mono}>
                     <span className="block text-stone-300">{i.ncm ?? '—'}</span>
                     <span className="block">{i.cfop ?? '—'}</span>
+                    {(i.cst || i.icms_rate != null) && (
+                      <span className="block">
+                        {i.cst ? `CST ${i.cst}` : ''}
+                        {i.cst && i.icms_rate != null ? ' · ' : ''}
+                        {i.icms_rate != null ? `ICMS ${i.icms_rate.toLocaleString('pt-BR')}%` : ''}
+                      </span>
+                    )}
                   </td>
                 )}
                 {showMaterial && (
@@ -354,6 +456,9 @@ export function DocumentItemsTable({ items, money }: { items: DocumentItem[]; mo
                 <td className={`${TD} text-right text-stone-300 tabular-nums`}>{qty(i.quantity)}</td>
                 {showWeight && <td className={`${TD} text-right text-stone-300 tabular-nums`}>{qty(i.net_weight_kg)}</td>}
                 <td className={`${TD} text-right whitespace-nowrap text-stone-300 tabular-nums`}>{i.unit_price != null ? money(i.unit_price) : '—'}</td>
+                {showLanded && (
+                  <td className={`${TD} text-right whitespace-nowrap text-stone-300 tabular-nums`}>{money(i.landed_total ?? i.total ?? 0)}</td>
+                )}
                 <td className={`${TD} text-right font-semibold whitespace-nowrap text-stone-100 tabular-nums`}>{i.total != null ? money(i.total) : '—'}</td>
               </tr>
             ))}

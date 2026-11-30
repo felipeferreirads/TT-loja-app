@@ -1,6 +1,7 @@
 import type { StorePricingPreset } from '../../types/db'
 import { usePrompt } from '../../components/DialogProvider'
 
+import { NumberInput } from '../../components/NumberInput'
 const CUSTOM = '__custom__'
 
 interface Option {
@@ -71,8 +72,7 @@ export function PresetSelect({ label, value, onChange, percent, builtin, custom,
 
       {selectedKey === CUSTOM && (
         <div className="mt-2 flex items-center gap-2">
-          <input
-            type="number"
+          <NumberInput
             step="0.01"
             value={percent ? (value * 100).toFixed(2) : value}
             onChange={(e) => {

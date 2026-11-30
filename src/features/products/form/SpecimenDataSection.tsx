@@ -388,6 +388,7 @@ export function SpecimenDataSection({
                   label="Dimensões do maior fragmento"
                   value={draft.met_largest_fragment_dimensions}
                   onChange={set('met_largest_fragment_dimensions')}
+                  autoComplete="off"
                 />
               </div>
             </div>
@@ -434,7 +435,7 @@ export function SpecimenDataSection({
           <Field label="Peso (ct)" value={draft.weight_ct} onChange={set('weight_ct')} type="number" />
         )}
         <div className={kind === 'mineral' ? 'col-span-2 sm:col-span-1' : undefined}>
-          <Field label="Dimensões (mm)" value={draft.dimensions} onChange={set('dimensions')} placeholder="A × L × P" />
+          <Field label="Dimensões (mm)" value={draft.dimensions} onChange={set('dimensions')} placeholder="A × L × P" autoComplete="off" />
         </div>
         <div className="col-span-2">
           <Labeled label="Classe de tamanho">

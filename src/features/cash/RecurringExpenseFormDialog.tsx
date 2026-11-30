@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { StoreRecurringExpense } from '../../types/db'
 import type { StoreRecurringExpenseInput } from './api'
 
+import { NumberInput } from '../../components/NumberInput'
 interface Props {
   expense: StoreRecurringExpense | null
   onSave: (input: StoreRecurringExpenseInput) => Promise<void>
@@ -57,8 +58,7 @@ export function RecurringExpenseFormDialog({ expense, onSave, onClose }: Props) 
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
             <span className="text-sm text-stone-300">Valor mensal</span>
-            <input
-              type="number"
+            <NumberInput
               required
               min={0}
               step="0.01"
@@ -69,8 +69,7 @@ export function RecurringExpenseFormDialog({ expense, onSave, onClose }: Props) 
           </label>
           <label className="block">
             <span className="text-sm text-stone-300">Dia do mês</span>
-            <input
-              type="number"
+            <NumberInput
               min={1}
               max={28}
               value={dayOfMonth}

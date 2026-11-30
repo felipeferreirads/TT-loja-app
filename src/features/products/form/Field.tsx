@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { NumberInput } from '../../../components/NumberInput'
 
 export function Field({
   label,
@@ -6,23 +7,37 @@ export function Field({
   onChange,
   type = 'text',
   placeholder,
+  autoComplete,
 }: {
   label: string
   value: string
   onChange: (v: string) => void
   type?: string
   placeholder?: string
+  /** `'off'` desliga o autopreenchimento do navegador (ex.: campos de dimensões). */
+  autoComplete?: string
 }) {
   return (
     <Labeled label={label}>
-      <input
-        type={type}
-        step={type === 'number' ? '0.01' : undefined}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        className="input mt-1"
-      />
+      {type === 'number' ? (
+        <NumberInput
+          autoComplete={autoComplete}
+          step="0.01"
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+          className="input mt-1"
+        />
+      ) : (
+        <input
+          type={type}
+          autoComplete={autoComplete}
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+          className="input mt-1"
+        />
+      )}
     </Labeled>
   )
 }

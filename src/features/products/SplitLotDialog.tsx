@@ -5,6 +5,7 @@ import { generateLotSuffixes, type LotSuffixMode } from './lots'
 import { fetchSkuPrefixes, suggestSku } from './skuPrefixes'
 import { CloseIcon } from '../../components/icons'
 
+import { NumberInput } from '../../components/NumberInput'
 /**
  * Cria N peças de uma vez ("dividir o lote") — versão enxuta de
  * `SplitLotDialog.tsx` do catálogo pessoal, sem o fluxo de foto em massa
@@ -81,7 +82,7 @@ export function SplitLotDialog({
 
         <label className="block">
           <span className="mb-1 block text-xs text-stone-400">Quantidade de peças</span>
-          <input type="number" min="1" max="200" value={count} onChange={(e) => setCount(e.target.value)} className="input w-28" />
+          <NumberInput min="1" max="200" value={count} onChange={(e) => setCount(e.target.value)} className="input w-28" />
         </label>
 
         <div>

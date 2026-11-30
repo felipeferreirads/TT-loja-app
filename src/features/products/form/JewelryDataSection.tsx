@@ -59,7 +59,7 @@ export function JewelryDataSection({ draft, set }: { draft: Draft; set: (key: st
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Peso (g)" value={draft.weight_g} onChange={set('weight_g')} type="number" />
-        <Field label="Dimensões (mm)" value={draft.dimensions} onChange={set('dimensions')} placeholder="A × L × P" />
+        <Field label="Dimensões (mm)" value={draft.dimensions} onChange={set('dimensions')} placeholder="A × L × P" autoComplete="off" />
       </div>
 
       <Labeled label="Cor">

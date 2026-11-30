@@ -7,6 +7,7 @@ import { CloseIcon, PrinterIcon } from '../../../components/icons'
 import { FilterPill } from '../../../components/ListToolbar'
 import { speciesOf } from '../list/columns'
 
+import { NumberInput } from '../../../components/NumberInput'
 /**
  * Etiquetas de preço com QR — folha A4 para imprimir (ou salvar em PDF pelo
  * diálogo de impressão do navegador). O QR leva o id do produto, o mesmo que
@@ -105,8 +106,7 @@ export function LabelsDialog({ products, onClose }: { products: StoreProduct[]; 
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="w-24 text-xs font-medium text-stone-400">Cópias</span>
-            <input
-              type="number"
+            <NumberInput
               min={1}
               max={20}
               value={prefs.copies}

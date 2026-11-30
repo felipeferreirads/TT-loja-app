@@ -7,6 +7,7 @@ import { SearchSelect } from '../../components/SearchSelect'
 import { ClockIcon, CloseIcon, PlusIcon } from '../../components/icons'
 import { Section } from './form/Field'
 
+import { NumberInput } from '../../components/NumberInput'
 function formatDateBR(iso: string): string {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('pt-BR')
@@ -129,11 +130,11 @@ function StockEntryDialog({ productId, onClose, onDone }: { productId: string; o
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
             <span className="mb-1 block text-xs text-stone-400">Quantidade</span>
-            <input type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="input" />
+            <NumberInput min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="input" />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs text-stone-400">Custo unitário</span>
-            <input type="number" min="0" step="0.01" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} className="input" />
+            <NumberInput min="0" step="0.01" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} className="input" />
           </label>
         </div>
 

@@ -17,6 +17,7 @@ import { InlineQrScanner } from '../../components/InlineQrScanner'
 import { useToast } from '../../components/ToastProvider'
 import { ReceiptDialog } from './ReceiptDialog'
 
+import { NumberInput } from '../../components/NumberInput'
 type SaleSortField = 'date' | 'total'
 
 const SALE_SORT_OPTIONS: { value: SaleSortField; label: string }[] = [
@@ -377,8 +378,7 @@ export function SalesPage() {
                     {cart.map((l) => (
                       <div key={l.product_id} className="flex items-center gap-2 text-sm">
                         <span className="flex-1 text-stone-200">{l.name}</span>
-                        <input
-                          type="number"
+                        <NumberInput
                           min={1}
                           max={l.maxStock}
                           value={l.quantity}
@@ -387,8 +387,7 @@ export function SalesPage() {
                           }
                           className="input w-16"
                         />
-                        <input
-                          type="number"
+                        <NumberInput
                           min={0}
                           step="0.01"
                           value={l.unit_price}
@@ -445,8 +444,7 @@ export function SalesPage() {
                 <div className="block">
                   <span className="text-sm text-stone-300">Desconto</span>
                   <div className="mt-1 flex gap-2">
-                    <input
-                      type="number"
+                    <NumberInput
                       min={0}
                       step="0.01"
                       value={discount}
@@ -475,8 +473,7 @@ export function SalesPage() {
 
                 <label className="block">
                   <span className="text-sm text-stone-300">Adicional (frete, serviço, embalagem…)</span>
-                  <input
-                    type="number"
+                  <NumberInput
                     min={0}
                     step="0.01"
                     value={extra}

@@ -6,6 +6,7 @@ import { PresetSelect } from './PresetSelect'
 import { formatMoney } from '../../lib/format'
 import { PencilIcon, LockIcon } from '../../components/icons'
 
+import { NumberInput } from '../../components/NumberInput'
 const PARAM_LABELS: { key: StorePricingField; label: string; percent: boolean }[] = [
   { key: 'markup', label: 'Markup', percent: true },
   { key: 'discount', label: 'Desconto concedido', percent: true },
@@ -133,8 +134,7 @@ export function PricingPage() {
                   <div key={key} className="flex items-center justify-between border-t border-stone-800 pt-2 first:border-t-0 first:pt-0">
                     <dt className="text-stone-400">{label}</dt>
                     <dd className="flex items-center gap-1">
-                      <input
-                        type="number"
+                      <NumberInput
                         step="1"
                         value={(params.markup * 100).toFixed(2)}
                         onChange={(e) => setParams({ ...params, markup: (Number(e.target.value) || 0) / 100 })}
@@ -162,7 +162,7 @@ export function PricingPage() {
           <h2 className="font-medium text-stone-200">Custo → preço de venda</h2>
           <label className="block">
             <span className="text-sm text-stone-300">Custo do item</span>
-            <input type="number" step="0.01" min="0" value={cost} onChange={(e) => setCost(e.target.value)} className="input mt-1" />
+            <NumberInput step="0.01" min="0" value={cost} onChange={(e) => setCost(e.target.value)} className="input mt-1" />
           </label>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between border-t border-stone-800 pt-2">
@@ -192,8 +192,7 @@ export function PricingPage() {
           <h2 className="font-medium text-stone-200">Preço → líquido</h2>
           <label className="block">
             <span className="text-sm text-stone-300">Valor final da venda</span>
-            <input
-              type="number"
+            <NumberInput
               step="0.01"
               min="0"
               value={finalPrice}

@@ -344,6 +344,7 @@ export function FossilTaxonomySection({
                         <Labeled label="Dimensões do espécime (mm)">
                           <input
                             value={s.specimen_dimensions}
+                            autoComplete="off"
                             placeholder="Ex.: 45 x 30 x 12"
                             onChange={(e) => updateAt(s.key, { specimen_dimensions: e.target.value })}
                             className="input mt-1"

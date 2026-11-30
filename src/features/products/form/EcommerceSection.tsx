@@ -2,6 +2,7 @@ import { GlobeIcon } from '../../../components/icons'
 import { Field, Labeled, Section, Checkbox } from './Field'
 import type { Draft } from './draft'
 
+import { NumberInput } from '../../../components/NumberInput'
 /**
  * Campos que só existem para alimentar a exportação de CSV pra Nuvemshop e
  * Shopify (`features/products/export/`) — nenhum tem equivalente no resto
@@ -49,24 +50,21 @@ export function EcommerceSection({ draft, set }: { draft: Draft; set: (key: stri
 
       <Labeled label="Dimensões do pacote (cm)">
         <div className="mt-1 grid grid-cols-3 gap-3">
-          <input
-            type="number"
+          <NumberInput
             step="0.1"
             value={draft.ecommerce_package_height_cm}
             onChange={(e) => set('ecommerce_package_height_cm')(e.target.value)}
             placeholder="Altura"
             className="input"
           />
-          <input
-            type="number"
+          <NumberInput
             step="0.1"
             value={draft.ecommerce_package_width_cm}
             onChange={(e) => set('ecommerce_package_width_cm')(e.target.value)}
             placeholder="Largura"
             className="input"
           />
-          <input
-            type="number"
+          <NumberInput
             step="0.1"
             value={draft.ecommerce_package_length_cm}
             onChange={(e) => set('ecommerce_package_length_cm')(e.target.value)}

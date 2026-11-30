@@ -1171,6 +1171,7 @@ function TextCellEditor({
       <input
         ref={anchorRef}
         type="text"
+        autoComplete="off"
         inputMode={numeric ? 'decimal' : undefined}
         {...common}
         onChange={(e) => {
@@ -1197,7 +1198,7 @@ function TextCellEditor({
       {pos &&
         visible.length > 0 &&
         createPortal(
-          <div role="listbox" style={{ top: pos.top, left: pos.left, width: pos.width }} className="fixed z-[70] max-h-48 overflow-y-auto rounded-lg border border-stone-700 bg-stone-900 p-1 shadow-xl">
+          <div role="listbox" style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: Math.max(96, Math.min(192, window.innerHeight - pos.top - 8)) }} className="fixed z-[70] overflow-y-auto rounded-lg border border-stone-700 bg-stone-900 p-1 shadow-xl">
             {visible.map((s, i) => (
               <button
                 key={s}

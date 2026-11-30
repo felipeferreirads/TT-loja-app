@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { StoreCashEntryKind } from '../../types/db'
 import type { StoreCashEntryInput } from './api'
 
+import { NumberInput } from '../../components/NumberInput'
 interface Props {
   onSave: (input: StoreCashEntryInput) => Promise<void>
   onClose: () => void
@@ -76,8 +77,7 @@ export function CashEntryFormDialog({ onSave, onClose }: Props) {
           </label>
           <label className="block">
             <span className="text-sm text-stone-300">Valor</span>
-            <input
-              type="number"
+            <NumberInput
               required
               min={0}
               step="0.01"

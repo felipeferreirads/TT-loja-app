@@ -151,7 +151,10 @@ estoque, etiquetas, exportação para e-commerce. Regras de arquitetura
 - `FindReplaceDialog.tsx` — localizar e substituir.
 - `fill.ts` — alça de preenchimento (cópia de `gridFill.ts`).
 - `productFilters.ts` — filtros na query string e ordenação pela pílula.
-- `suggestions.ts` — colunas de texto livre que sugerem valores já usados.
+- `suggestions.ts` — colunas de texto livre que sugerem valores já usados
+  (Dimensões não sugere: medida quase sempre única por produto). A lista de
+  sugestões da célula (`TextCellEditor` em `ProductSheet.tsx`) abre em portal
+  com altura limitada à tela (máx. 192 px).
 
 ## `export/`, `labels/`, `social/`
 

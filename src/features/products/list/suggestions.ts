@@ -4,12 +4,12 @@ import type { ColumnDef } from './columns'
 
 // Colunas de texto livre em que valores já usados valem como sugestão ao
 // editar a célula. Ficam de fora o que é único por produto (nome, SKU, NCM),
-// as observações e as listas separadas por vírgula (propriedades, tags), em
-// que escolher uma sugestão substituiria a lista inteira.
+// as observações, as dimensões (medida quase sempre única por produto) e as
+// listas separadas por vírgula (propriedades, tags), em que escolher uma
+// sugestão substituiria a lista inteira.
 const SUGGEST_FIELDS = new Set<keyof StoreProduct>([
   'origin',
   'origin_short',
-  'dimensions',
   'treatment',
   'fossil_restoration',
   'fossil_host_rock',

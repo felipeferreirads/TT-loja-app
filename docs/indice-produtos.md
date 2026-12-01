@@ -78,7 +78,23 @@ estoque, etiquetas, exportação para e-commerce. Regras de arquitetura
   `?reservedId=` (etiqueta já impressa).
 - `ProductCard.tsx` — cartão da grade (foto, preço, estoque baixo opt-in).
 - `ProductMediaGallery.tsx`, `ProductYoutubeGallery.tsx` — fotos/vídeos já
-  salvos (URLs assinadas a cada carga).
+  salvos (URLs assinadas a cada carga). Vídeo aparece pela miniatura (sem
+  miniatura, primeiro quadro com `preload="metadata"`) e toca em
+  `FullscreenOverlay`, assinando só ao abrir a cópia leve (`web_path`) ou, na
+  falta dela, o original.
+- `useVideoUploadGate.tsx` + `KeepAudioDialog.tsx` — etapa antes de enviar
+  mídia (galeria e produto novo): `checkVideoUpload` avisa sobre vídeo que não
+  vai tocar (HEVC etc.) e, com "Remover o áudio dos vídeos" ligada
+  (Configurações → Produtos, `tt_loja_strip_video_audio`, padrão ligado), pergunta
+  quais mantêm o som. Devolve os nomes que mantêm o áudio (`resolveKeepAudio`).
+- Envio de vídeo (`api.ts`, `prepareProductMedia`): `lib/videoAudio.ts`
+  **[compartilhado]** (`prepareVideo`: remove o áudio por remux, converte
+  .mov/HEVC para MP4/H.264 quando o navegador consegue e gera a cópia leve de
+  até 1080p) + `lib/videoThumbnail.ts` (miniatura WebP de ~480 px). Original,
+  cópia leve e miniatura compartilham o prefixo do caminho em `store`; apagar o
+  produto/mídia remove os três. Em sequência por vídeo (o codificador do
+  navegador não sustenta várias sessões). Usa as colunas da 0046 (aplicada);
+  foto não grava as colunas novas.
 - `ProductStockHistorySection.tsx` — histórico de estoque e nova entrada.
 - `LotItemsSection.tsx` — peças do lote: adicionar, dividir em N, vincular
   existente, nova peça com etiqueta reservada.
@@ -131,7 +147,9 @@ estoque, etiquetas, exportação para e-commerce. Regras de arquitetura
 - `QrLinkSection.tsx` — vincular etiqueta já impressa (cria, reatribui ou
   recusa alias).
 - `LinkedDocuments.tsx` — documentos que cobrem o produto (visão inversa).
-- `PendingMedia.tsx` — fotos e vídeos escolhidos antes do primeiro salvar.
+- `PendingMedia.tsx` — fotos e vídeos escolhidos antes do primeiro salvar; a
+  checagem de formato e a escolha de áudio acontecem ao adicionar
+  (`useVideoUploadGate`), e `ProductPage` repassa os nomes ao enviar.
 - `CopyFromProductDialog.tsx` — copiar grupos de campos de outro produto (só
   oferece os grupos preenchidos na origem).
 

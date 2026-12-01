@@ -318,6 +318,14 @@ export interface StoreProductMedia {
   kind: StoreMediaKind
   bucket: StoreMediaBucket
   storage_path: string
+  /** Cópia leve do vídeo (0046) que o player usa; nulo = o original toca. Sempre nulo em foto. */
+  web_path?: string | null
+  /** Miniatura WebP do vídeo (0046). Nulo em vídeo antigo e em foto. */
+  thumb_path?: string | null
+  width?: number | null
+  height?: number | null
+  /** O que o arquivo enviado ficou sendo (0046); nulo quando não dá para afirmar. */
+  has_audio?: boolean | null
   caption: string | null
   is_cover: boolean
   sort_order: number

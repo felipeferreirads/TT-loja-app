@@ -37,6 +37,7 @@ import { ProductYoutubeGallery } from './ProductYoutubeGallery'
 import { fetchPricingSettings } from '../pricing/api'
 import type { PricingParams } from '../../lib/pricing'
 import { CommercialSection } from './form/CommercialSection'
+import { useDefaultKind, useSkuAuto } from '../settings/prefs'
 import { SpecimenDataSection } from './form/SpecimenDataSection'
 import { JewelryDataSection } from './form/JewelryDataSection'
 import { MineralsInSampleSection, mineralRowToDraft, mineralRowToInput, type MineralRowDraft } from './form/MineralsInSampleSection'
@@ -103,11 +104,18 @@ function ProductPageContent() {
   // Produto já na lista em cache (veio da lista ou do deslizar): o rascunho nasce
   // pronto, sem "Carregando…"; a leitura completa logo abaixo o substitui.
   const cachedProduct = !isNew && id ? queryClient.getQueryData<StoreProduct[]>(PRODUCTS_KEY)?.find((x) => x.id === id) : undefined
-  const [draft, setDraft] = useState<Draft | null>(isNew ? toDraft(null) : cachedProduct ? toDraft(cachedProduct) : null)
+  // Tipo sugerido e SKU automático vêm de Configurações → Produtos.
+  const defaultKind = useDefaultKind()
+  const [skuAutoPreference] = useSkuAuto()
+  const [draft, setDraft] = useState<Draft | null>(
+    isNew ? { ...toDraft(null), kind: defaultKind } : cachedProduct ? toDraft(cachedProduct) : null,
+  )
   // Rascunho como foi carregado/salvo pela última vez: base para saber se há edição não salva.
   const baselineRef = useRef<string | null>(cachedProduct ? JSON.stringify(toDraft(cachedProduct)) : null)
   const [pricing, setPricing] = useState<PricingParams | null>(null)
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
+  // Vídeos escolhidos ANTES de salvar que devem manter o áudio (decisão tomada ao adicioná-los).
+  const [pendingKeepAudio, setPendingKeepAudio] = useState<Set<string>>(new Set())
   const [pendingYoutube, setPendingYoutube] = useState<string[]>([])
   const [fossilSpecies, setFossilSpecies] = useState<FossilSpeciesDraft[]>([])
   const [originalFossilSpecies, setOriginalFossilSpecies] = useState<StoreProductFossilSpecies[]>([])
@@ -134,7 +142,7 @@ function ProductPageContent() {
   // pessoal): true enquanto o dono não editar o campo à mão. Editar uma vez
   // desliga a sugestão pro resto da criação, pra não sobrescrever o que ele
   // digitou quando a espécie mudar de novo.
-  const [skuAuto, setSkuAuto] = useState(true)
+  const [skuAuto, setSkuAuto] = useState(skuAutoPreference)
   // Sub-prefixo escolhido à mão (id de uma linha "por espécie" cadastrada em
   // Empresa) — sobrepõe a detecção automática pelo nome digitado no mineral/
   // fóssil. null = automático (comportamento de sempre).
@@ -347,7 +355,7 @@ function ProductPageContent() {
         // Com etiqueta reservada, o uuid é o já escaneado, não um sorteado.
         const newId = reservedId ?? crypto.randomUUID()
         const created = await createProduct({ ...input, id: newId })
-        await uploadProductMediaMany(newId, pendingFiles)
+        await uploadProductMediaMany(newId, pendingFiles, { keepAudioNames: pendingKeepAudio })
         for (const [i, youtubeId] of pendingYoutube.entries()) {
           await addYoutubeVideo(newId, youtubeId, null, i)
         }
@@ -444,7 +452,14 @@ function ProductPageContent() {
           coisa que aparece na ficha, antes até dos dados comerciais. */}
       <div className="mb-4">
         {isNew ? (
-          <PendingMedia files={pendingFiles} onChange={setPendingFiles} youtube={pendingYoutube} onYoutubeChange={setPendingYoutube} />
+          <PendingMedia
+            files={pendingFiles}
+            onChange={setPendingFiles}
+            keepAudio={pendingKeepAudio}
+            onKeepAudioChange={setPendingKeepAudio}
+            youtube={pendingYoutube}
+            onYoutubeChange={setPendingYoutube}
+          />
         ) : (
           id && (
             <div className="grid gap-4 lg:grid-cols-2">

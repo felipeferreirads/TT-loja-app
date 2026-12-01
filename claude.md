@@ -211,14 +211,17 @@ src/
                          pricing (calculadora), theme, mineralReference,
                          subdivisionReference, geocode
   types/db.ts            Tipos TS espelhando 1:1 o schema Postgres do domínio `store_*`
-  components/            Layout (shell com sidebar), AppSidebar, ThemeMenu,
+  components/            Layout (shell com sidebar), AppSidebar,
                          DialogProvider, ícones e os componentes de formulário
                          copiados do catálogo (país/estado/localidade/sugestão)
   features/
     auth/                Login (mesma conta Supabase do dono) + guarda de rota
     settings/            Configurações (`/configuracoes`, botão de engrenagem no
-                          cabeçalho): trava de abertura por PIN deste
-                          dispositivo — ver "Trava de abertura por PIN" na §2
+                          cabeçalho), no mesmo modelo de abas do catálogo:
+                          Aparência, Exibição, Produtos e Conta (trava de
+                          abertura por PIN — ver "Trava de abertura por PIN"
+                          na §2). Tudo por dispositivo (`localStorage`);
+                          hooks em `prefs.ts`
     products/             Produtos: lista (busca+filtro+ordenação+grade/lista),
                           ficha, form/ (seções: mídia/vídeo → comercial →
                           espécime → propriedades → taxonomia de fóssil

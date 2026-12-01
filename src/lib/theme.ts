@@ -58,6 +58,20 @@ const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'
 const FOLLOW_SYSTEM_STORAGE_KEY = 'tt_loja_follow_system_theme'
 const FOLLOW_SYSTEM_EVENT = 'tt:loja-follow-system-theme'
 
+const THEME_EVENT = 'tt:loja-theme'
+
+/**
+ * Assinatura para `useSyncExternalStore`: dispara quando tema, fundo neutro ou
+ * fundo quente mudam; a aba Aparência de Configurações (único seletor de
+ * tema) reage a isso, inclusive quando o tema é aplicado fora dela.
+ */
+export function subscribeTheme(callback: () => void): () => void {
+  window.addEventListener(THEME_EVENT, callback)
+  return () => window.removeEventListener(THEME_EVENT, callback)
+}
+
+const notifyTheme = () => window.dispatchEvent(new Event(THEME_EVENT))
+
 /** O sistema/navegador está no modo escuro? */
 export function systemPrefersDark(): boolean {
   return typeof window !== 'undefined' && (window.matchMedia?.(SYSTEM_DARK_QUERY).matches ?? false)
@@ -87,6 +101,7 @@ export function applyTheme(theme: string): void {
   } catch {
     // Storage indisponível — só perde o cache do próximo boot.
   }
+  notifyTheme()
 }
 
 export function setFollowSystemTheme(on: boolean): void {
@@ -139,6 +154,7 @@ export function setAccentOnly(on: boolean): void {
   } catch {
     // ignora
   }
+  notifyTheme()
 }
 
 export function getStoredAccentOnly(): boolean {
@@ -165,6 +181,7 @@ export function setWarmBackground(on: boolean): void {
   } catch {
     // ignora
   }
+  notifyTheme()
 }
 
 export function getStoredWarmBackground(): boolean {

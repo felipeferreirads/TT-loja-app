@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ITEM_KIND_LABELS, type SizeClass, type StoreItemKind, type StoreProduct } from '../../types/db'
+import { ITEM_KIND_LABELS, type SizeClass, type StoreProduct } from '../../types/db'
 import { deleteProducts, restoreProducts, updateProducts } from './api'
 import { useCoverUrls, useProducts } from './queries'
 import { ProductCard } from './ProductCard'
@@ -40,6 +40,7 @@ import { ImportFromCollectionDialog } from './ImportFromCollectionDialog'
 import { BulkPriceDialog } from './BulkPriceDialog'
 import { BulkSelectionBar, type BulkAction } from '../../components/BulkSelectionBar'
 import { useRowSelection } from '../../lib/useRowSelection'
+import { ALL_ITEM_KINDS, useCardHoverName, useCardMode, useCardPhotoFormat, useEnabledKinds } from '../settings/prefs'
 import { useIsMobile } from '../../lib/useIsMobile'
 import { ActionMenu } from '../../components/ActionMenu'
 import { TypeFilterPills } from '../../components/TypeFilterPills'
@@ -114,7 +115,6 @@ function loadView(): ViewMode {
   }
 }
 
-const TYPE_OPTIONS = [{ value: '', label: 'Todos' }, ...(Object.entries(ITEM_KIND_LABELS) as [StoreItemKind, string][]).map(([value, label]) => ({ value, label }))]
 const SORT_FIELDS = PRODUCT_SORT_OPTIONS.map((o) => o.value)
 
 type SectionKey = 'stock' | 'published' | 'lot' | 'species' | 'country' | 'size' | 'supplier' | 'price'
@@ -176,6 +176,27 @@ export function ProductsPage({ scope, title, above, emptyMessage, extraBulkActio
   const filters = useMemo(() => readFilters(params), [params])
   const setParam = (key: string, value: string | string[] | number | null) => setParams(writeParam(params, key, value), { replace: true })
   const sort = usePersistedSort<ProductSortField>('tt_loja_products_sort', SORT_FIELDS, { field: 'name', dir: 'asc' }, defaultSortDir)
+
+  // Preferências de Configurações: cartão da grade e tipos habilitados. O filtro
+  // ativo (link ou favorito) continua listado mesmo se o tipo foi desabilitado depois.
+  const [cardMode] = useCardMode()
+  const [cardPhotoFormat] = useCardPhotoFormat()
+  const [cardHoverName] = useCardHoverName()
+  const cardDisplay = useMemo(
+    () => ({ mode: cardMode, photoFormat: cardPhotoFormat, hoverName: cardHoverName }),
+    [cardMode, cardPhotoFormat, cardHoverName],
+  )
+  const [enabledKinds] = useEnabledKinds()
+  const typeOptions = useMemo(
+    () => [
+      { value: '', label: 'Todos' },
+      ...ALL_ITEM_KINDS.filter((kind) => enabledKinds.includes(kind) || kind === filters.kind).map((kind) => ({
+        value: kind,
+        label: ITEM_KIND_LABELS[kind],
+      })),
+    ],
+    [enabledKinds, filters.kind],
+  )
 
   const confirm = useConfirm()
   const toast = useToast()
@@ -407,7 +428,7 @@ export function ProductsPage({ scope, title, above, emptyMessage, extraBulkActio
 
         <ListToolbar
           summary={
-            <TypeFilterPills value={filters.kind ?? ''} options={TYPE_OPTIONS} onChange={(v) => setParam('tipo', v || null)} />
+            <TypeFilterPills value={filters.kind ?? ''} options={typeOptions} onChange={(v) => setParam('tipo', v || null)} />
           }
           sort={{
             options: PRODUCT_SORT_OPTIONS,
@@ -591,6 +612,7 @@ export function ProductsPage({ scope, title, above, emptyMessage, extraBulkActio
               key={p.id}
               product={p}
               coverUrl={coverUrls[p.id]}
+              display={cardDisplay}
               selection={sel.selecting ? { selected: sel.selected.has(p.id), onToggle: () => sel.toggle(p.id) } : undefined}
               onLongPress={() => sel.start(p.id)}
             />

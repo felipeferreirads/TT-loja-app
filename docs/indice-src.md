@@ -23,8 +23,9 @@ detalhes e chamadores em `../../docs/indice-compartilhados.md`).
   (exceto dados de referência) e só bloqueia sem rede.
 - `components/AppSidebar.tsx` — itens do menu (`NAV_ITEMS`) e Lixeira.
 - `components/AppLogo.tsx` — mesma logo do catálogo (invertida em tema claro).
-- `components/ThemeMenu.tsx` + `lib/theme.ts` + `themes.css` — temas (mesmas
-  famílias do catálogo), só no `localStorage` (`tt_loja_*`). "Seguir o tema do
+- `lib/theme.ts` + `themes.css` — temas (mesmas famílias do catálogo), só no
+  `localStorage` (`tt_loja_*`). O seletor fica somente em Configurações →
+  Aparência (não há menu de tema no cabeçalho, como no catálogo). "Seguir o tema do
   sistema" (`tt_loja_follow_system_theme`, `resolveTheme`) escolhe a variante
   clara/escura pelo navegador; o `index.html` espelha a regra antes do 1º paint
   e declara `color-scheme` (os temas claros usam `only light`) contra o modo
@@ -44,12 +45,32 @@ detalhes e chamadores em `../../docs/indice-compartilhados.md`).
 - `features/auth/LoginPage.tsx` — login com a conta do dono (cadastro fechado).
 - `features/auth/RequireAuth.tsx` — guarda de rota; envolve o `<Outlet/>` com
   `AppLockGate` (trava por PIN).
-- `features/settings/SettingsPage.tsx` — Configurações (`/configuracoes`):
-  ligar, trocar e desligar a trava de abertura por PIN e escolher o tempo em
-  segundo plano; preferência "Interface de toque neste dispositivo"
-  (automática/ativada/desativada). Tema continua no `ThemeMenu`.
+- `features/settings/SettingsPage.tsx` — Configurações (`/configuracoes`) no
+  MESMO modelo do diálogo do catálogo: abas em chips (`SettingsTabBar`), a
+  aba atual em `?aba=`. Todas as preferências são do dispositivo
+  (`localStorage`, chaves `tt_loja_*`): a loja não tem tabela de preferências.
+  Sem abas de idioma, código do item (SKU tem prefixos em Empresa), offline e
+  coleções, que não se aplicam à loja.
+  - `tabs/AppearanceTab.tsx` — `ThemeSettingsCard` (compartilhado) sobre
+    `lib/theme.ts`; é o único seletor de tema do app (`subscribeTheme` mantém
+    a tela em sincronia).
+  - `tabs/DisplayTab.tsx` — interface de toque, cartão da grade (completo /
+    foto e nome / só foto, nome sobre a foto) e formato da foto (quadrada /
+    retrato).
+  - `tabs/ProductsTab.tsx` — tipos de item habilitados, tipo sugerido ao criar
+    e SKU automático. Nunca deixa desmarcar o último tipo.
+  - `tabs/AccountTab.tsx` + `tabs/AppLockSection.tsx` — e-mail, trava por PIN
+    (`SecurityCard`) e saída.
+- `features/settings/prefs.ts` — hooks das preferências acima
+  (`useCardMode`, `useCardPhotoFormat`, `useCardHoverName`, `useEnabledKinds`,
+  `useDefaultKind`, `useSkuAuto`). Lidos por `ProductsPage` (cartão e filtro de
+  tipo), `ProductCard`, `form/CommercialSection.tsx` (pílulas de tipo) e
+  `ProductPage` (tipo inicial e SKU automático). O tipo do próprio produto e o
+  filtro ativo continuam visíveis mesmo se o tipo foi desabilitado depois.
 - `features/settings/appLock.ts` — instância da trava (`tt_loja_app_lock`) e
   textos em PT dos componentes compartilhados.
+- **[compartilhado]** `components/SettingsUi.tsx` (card, toggle, grade de
+  opções, cartão de segurança), `SettingsTabBar.tsx`, `ThemeSettingsCard.tsx`.
 - **[compartilhado]** `lib/device.ts`, `lib/useTouchUi.ts`, `lib/haptics.ts`,
   `components/PullToRefreshGesture.tsx` (adaptação a tablet/toque).
 - **[compartilhado]** `lib/appLock.ts`, `lib/pinHash.ts`,
@@ -257,6 +278,8 @@ das entradas até a data final.
 - `exchangeRate.ts` — PTAX do Banco Central (cópia do catálogo, sem i18n).
 - `qrCamera.ts`, `qrSvg.ts`, `youtube.ts` — câmera/QR e YouTube.
 - Hooks: `useIsMobile`, `useMediaQuery` **[compartilhado]**, `useLocalToggle`,
+  `useLocalString`/`useLocalChoice` (texto e escolha entre valores, mesmo
+  broadcast na aba; só da loja),
   `useLocalNumber` **[compartilhado]**, `usePersistedSort`
   **[compartilhado]**, `useOptimisticOrder` **[compartilhado]**,
   `useLongPress` (vibração ao disparar; bloqueia o menu nativo do Android com

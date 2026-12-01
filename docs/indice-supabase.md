@@ -67,6 +67,7 @@ aplicadas nesta data; até então a tela de produtos retornava erro 400).
 
 | 0044 | Rastreio por linha da nota: `store_products.source_item_id` (FK `document_items`, `on delete set null`), gatilho que vincula o produto ao documento da linha (`document_store_products`) e função `store_fiscal_lines()` — aplicada em 29/11/2026 via `pg` (antes, validada em transação desfeita com dados de teste) |
 
+| 0046 | `store_product_media` ganha `web_path`, `thumb_path`, `width`, `height` e `has_audio` (cópia leve, miniatura e áudio do vídeo enviado; mesmo modelo de `media` do catálogo) — aditiva, aplicada em 01/12/2026 via `pg` (conferida em `information_schema.columns`) |
 | 0045 | Custo de aquisição no estoque fiscal: a view `store_fiscal_events` e a função `store_fiscal_lines()` passam a usar `coalesce(landed_total, total)` (0211 do catálogo); `store_fiscal_lines()` ganha `goods_amount`, `product_code`, `ncm`, `supplier_id`, `supplier_storefront_id` (drop + create) — aplicada em 30/11/2026 via `pg` (antes, validada em transação desfeita) |
 
 Colunas de `document_items` (destino, material, peso em kg) vêm da migration

@@ -1,5 +1,7 @@
 import { supabase } from '../../lib/supabase'
-import { uploadMedia, uploadMediaMany, removeMedia, buildMediaPath, mediaSignedUrls } from '../../lib/r2Storage'
+import { uploadMediaMany, removeMedia, buildMediaPath, mediaSignedUrls } from '../../lib/r2Storage'
+import { prepareVideo } from '../../lib/videoAudio'
+import { captureVideoThumbnail } from '../../lib/videoThumbnail'
 import { markProductsChanged } from './productsCache'
 import type {
   StoreMediaBucket,
@@ -246,66 +248,129 @@ export async function fetchMediaForExport(productIds: string[]): Promise<Record<
   return out
 }
 
+/** Opções de envio de mídia do produto. */
+export interface ProductMediaUploadOptions {
+  /**
+   * Nomes (`file.name`) dos vídeos que MANTÊM a trilha de áudio. Vídeo fora
+   * desta lista sobe sem áudio (padrão seguro). Quem decide é o chamador, por
+   * `resolveKeepAudio` (lib/videoAudio.ts): preferência de Configurações mais a
+   * escolha por vídeo do `KeepAudioDialog`.
+   */
+  keepAudioNames?: ReadonlySet<string>
+}
+
+interface UploadFile {
+  path: string
+  file: Blob
+  contentType?: string
+}
+
+/** Uma mídia pronta para enviar: os arquivos do R2 e a linha de `store_product_media`. */
+interface PreparedProductMedia {
+  uploads: UploadFile[]
+  row: Record<string, unknown>
+}
+
+const withoutExt = (path: string) => path.replace(/\.[^./\\]+$/, '')
+const extOf = (name: string, fallback: string) => (name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : fallback).toLowerCase()
+
+/**
+ * Processa UMA mídia antes de enviar. Foto sobe como veio. Vídeo passa por
+ * `prepareVideo` (remove o áudio, converte para um formato que toca e gera a
+ * cópia leve do player) e ganha miniatura; os três arquivos compartilham o
+ * mesmo prefixo de caminho.
+ *
+ * As colunas de vídeo (0046) só entram na linha de VÍDEO: foto continua
+ * gravando exatamente o mesmo que antes.
+ */
+async function prepareProductMedia(
+  ownerId: string,
+  productId: string,
+  file: File,
+  keepAudio: boolean,
+): Promise<PreparedProductMedia> {
+  const base = { product_id: productId, bucket: 'store' as const }
+  if (!file.type.startsWith('video/')) {
+    const path = buildMediaPath(ownerId, 'products', productId, file.name)
+    return {
+      uploads: [{ path, file, contentType: file.type || undefined }],
+      row: { ...base, kind: 'image', storage_path: path },
+    }
+  }
+
+  const prepared = await prepareVideo(file, { discardAudio: !keepAudio })
+  // A extensão pode mudar na conversão (.mov vira .mp4), então o caminho sai do arquivo final.
+  const originalPath = buildMediaPath(ownerId, 'products', productId, prepared.original.name)
+  const prefix = withoutExt(originalPath)
+  // Miniatura do arquivo que de fato toca: a cópia leve, quando existe.
+  const thumb = await captureVideoThumbnail(prepared.web ?? prepared.original)
+
+  const uploads: UploadFile[] = [{ path: originalPath, file: prepared.original, contentType: prepared.original.type || undefined }]
+  let webPath: string | null = null
+  if (prepared.web) {
+    webPath = `${prefix}_web.${extOf(prepared.web.name, 'mp4')}`
+    uploads.push({ path: webPath, file: prepared.web, contentType: prepared.web.type || undefined })
+  }
+  let thumbPath: string | null = null
+  if (thumb) {
+    thumbPath = `${prefix}_thumb.webp`
+    uploads.push({ path: thumbPath, file: thumb.thumbnail, contentType: 'image/webp' })
+  }
+  return {
+    uploads,
+    row: {
+      ...base,
+      kind: 'video',
+      storage_path: originalPath,
+      web_path: webPath,
+      thumb_path: thumbPath,
+      width: thumb?.width ?? null,
+      height: thumb?.height ?? null,
+      has_audio: prepared.hasAudio,
+    },
+  }
+}
+
 /** Sempre sobe pro bucket 'store' (próprio da loja) — mídia REFERENCIADA do
  *  catálogo pessoal (bucket 'media') é inserida direto por
  *  `importFromCollection.ts`, nunca passa por upload. */
-export async function uploadProductMedia(productId: string, file: File): Promise<StoreProductMedia> {
-  const { data: userData } = await supabase.auth.getUser()
-  const ownerId = userData.user?.id
-  if (!ownerId) throw new Error('Sessão expirada.')
-
-  const path = buildMediaPath(ownerId, 'products', productId, file.name)
-  await uploadMedia('store', path, file, file.type)
-
-  const { data, error } = await supabase
-    .from('store_product_media')
-    .insert({
-      product_id: productId,
-      kind: file.type.startsWith('video/') ? 'video' : 'image',
-      bucket: 'store',
-      storage_path: path,
-    })
-    .select()
-    .single()
-  if (error) {
-    // Linha não gravou: o arquivo já subido viraria lixo órfão no bucket.
-    await removeMedia('store', [path]).catch(() => {})
-    throw error
-  }
-  markProductsChanged({ covers: true })
-  return data
+export async function uploadProductMedia(
+  productId: string,
+  file: File,
+  options: ProductMediaUploadOptions = {},
+): Promise<StoreProductMedia> {
+  const [created] = await uploadProductMediaMany(productId, [file], options)
+  return created
 }
 
-/** Versão em lote de `uploadProductMedia`: uma assinatura para todos os arquivos,
- *  envio em paralelo e um único INSERT das linhas (ordem dos arquivos mantida).
+/** Envia vários arquivos (fotos e vídeos): processa cada um, assina e envia tudo de uma vez
+ *  e grava as linhas num único INSERT (ordem dos arquivos mantida).
  *  Tudo ou nada: se algo falhar, os arquivos já enviados são removidos. */
-export async function uploadProductMediaMany(productId: string, files: File[]): Promise<StoreProductMedia[]> {
+export async function uploadProductMediaMany(
+  productId: string,
+  files: File[],
+  options: ProductMediaUploadOptions = {},
+): Promise<StoreProductMedia[]> {
   if (files.length === 0) return []
-  if (files.length === 1) return [await uploadProductMedia(productId, files[0])]
   const { data: userData } = await supabase.auth.getUser()
   const ownerId = userData.user?.id
   if (!ownerId) throw new Error('Sessão expirada.')
 
-  const items = files.map((file) => ({
-    file,
-    path: buildMediaPath(ownerId, 'products', productId, file.name),
-    contentType: file.type || undefined,
-  }))
-  await uploadMediaMany('store', items)
+  // Em sequência: a conversão de vídeo usa o codificador do navegador, que não sustenta várias sessões.
+  const prepared: PreparedProductMedia[] = []
+  for (const file of files) {
+    prepared.push(await prepareProductMedia(ownerId, productId, file, options.keepAudioNames?.has(file.name) ?? false))
+  }
+  const uploads = prepared.flatMap((p) => p.uploads)
+  await uploadMediaMany('store', uploads)
 
   const { data, error } = await supabase
     .from('store_product_media')
-    .insert(
-      items.map((i) => ({
-        product_id: productId,
-        kind: i.file.type.startsWith('video/') ? 'video' : 'image',
-        bucket: 'store' as const,
-        storage_path: i.path,
-      })),
-    )
+    .insert(prepared.map((p) => p.row))
     .select()
   if (error) {
-    await removeMedia('store', items.map((i) => i.path)).catch(() => {})
+    // Linhas não gravaram: os arquivos já enviados viram lixo órfão no bucket.
+    await removeMedia('store', uploads.map((u) => u.path)).catch(() => {})
     throw error
   }
   markProductsChanged({ covers: true })
@@ -314,13 +379,16 @@ export async function uploadProductMediaMany(productId: string, files: File[]): 
 
 /** Mídia com `bucket='media'` (referenciada do catálogo pessoal) NUNCA é
  *  apagada do R2 aqui — o objeto pertence ao catálogo, apagar só remove o
- *  vínculo local. Só `bucket='store'` (upload próprio da loja) apaga o
- *  arquivo de fato. */
+ *  vínculo local. Só `bucket='store'` (upload próprio da loja) apaga os
+ *  arquivos de fato (original, cópia leve e miniatura). */
 export async function deleteProductMedia(media: StoreProductMedia): Promise<void> {
   const { error } = await supabase.from('store_product_media').delete().eq('id', media.id)
   if (error) throw error
   markProductsChanged({ covers: true })
-  if (media.bucket === 'store') await removeMedia('store', [media.storage_path]).catch(() => {})
+  if (media.bucket === 'store') {
+    const paths = [media.storage_path, media.web_path, media.thumb_path].filter((p): p is string => !!p)
+    await removeMedia('store', paths).catch(() => {})
+  }
 }
 
 // ─── Etiquetas QR "alias" (adaptado de specimens/api.ts do catálogo pessoal) ──

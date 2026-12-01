@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
-import { ITEM_KIND_LABELS, type StoreItemKind, type StoreSkuPrefix } from '../../../types/db'
+import { ITEM_KIND_LABELS, type StoreSkuPrefix } from '../../../types/db'
 import { formatMoney } from '../../../lib/format'
 import { priceFromCost, type PricingParams } from '../../../lib/pricing'
 import { computeUsd } from '../../../lib/exchangeRate'
 import { useLocalToggle } from '../../../lib/useLocalToggle'
+import { ALL_ITEM_KINDS, useEnabledKinds } from '../../settings/prefs'
 import { correctedCost, useTodayFxRate } from '../costFx'
 import { StackIcon, TagIcon, UnlinkIcon } from '../../../components/icons'
 import { Checkbox, Field, Labeled, Section } from './Field'
@@ -58,6 +59,8 @@ export function CommercialSection({
   const usdShown = fxManual ? toNumber(draft.cost_usd) : computeUsd(toNumber(draft.cost_price), rate)
   const todayRate = useTodayFxRate()
   const [useCorrected, setUseCorrected] = useLocalToggle('tt_loja_fx_correction', true)
+  // Tipos habilitados em Configurações → Produtos (o tipo do próprio produto sempre aparece).
+  const [enabledKinds] = useEnabledKinds()
   const corrected = correctedCost({ cost_price: toNumber(draft.cost_price), cost_usd: usdShown }, todayRate)
   const hasCorrection = corrected != null && corrected > cost
   const costForSuggestion = hasCorrection && useCorrected ? corrected : cost
@@ -69,7 +72,7 @@ export function CommercialSection({
           catálogo pessoal (SpecimenFormPage.tsx). */}
       <Labeled label="Tipo de item">
         <div className="mt-1 flex flex-wrap gap-2">
-          {(Object.keys(ITEM_KIND_LABELS) as StoreItemKind[]).map((value) => (
+          {ALL_ITEM_KINDS.filter((value) => enabledKinds.includes(value) || value === draft.kind).map((value) => (
             <button
               key={value}
               type="button"

@@ -4,6 +4,7 @@ import { TrashIcon, YouTubeIcon, PlayIcon, PhotoIcon, PlusIcon } from '../../../
 import { usePrompt, useAlert } from '../../../components/DialogProvider'
 import { parseYoutubeId, youtubeThumb } from '../../../lib/youtube'
 import { useFileDrop, DROP_ACTIVE_CLASS } from '../../../lib/useFileDrop'
+import { useVideoUploadGate } from '../useVideoUploadGate'
 
 /**
  * Fotos, vídeos e vídeos do YouTube escolhidos ANTES de o produto existir:
@@ -14,11 +15,16 @@ import { useFileDrop, DROP_ACTIVE_CLASS } from '../../../lib/useFileDrop'
 export function PendingMedia({
   files,
   onChange,
+  keepAudio,
+  onKeepAudioChange,
   youtube,
   onYoutubeChange,
 }: {
   files: File[]
   onChange: (files: File[]) => void
+  /** Nomes dos vídeos que mantêm o áudio — decididos ao adicionar, aplicados no envio ao salvar. */
+  keepAudio: Set<string>
+  onKeepAudioChange: (names: Set<string>) => void
   youtube: string[]
   onYoutubeChange: (ids: string[]) => void
 }) {
@@ -33,14 +39,25 @@ export function PendingMedia({
     return () => urls.forEach((u) => URL.revokeObjectURL(u))
   }, [files])
 
+  const { gate, dialog: audioDialog } = useVideoUploadGate()
+
+  // Avisa sobre vídeo que não vai tocar e pergunta o áudio já ao escolher, não só ao salvar.
+  const addFiles = async (chosen: File[]) => {
+    if (chosen.length === 0) return
+    const keep = await gate(chosen)
+    if (!keep) return
+    onKeepAudioChange(new Set([...keepAudio, ...keep]))
+    onChange([...files, ...chosen])
+  }
+
   const handleAdd = (e: ChangeEvent<HTMLInputElement>) => {
     const chosen = Array.from(e.target.files ?? [])
-    if (chosen.length > 0) onChange([...files, ...chosen])
     e.target.value = ''
+    void addFiles(chosen)
   }
 
   const { isDragging, dropProps } = useFileDrop({
-    onFiles: (dropped) => onChange([...files, ...dropped]),
+    onFiles: (dropped) => void addFiles(dropped),
     accept: 'image/*,video/*',
   })
 
@@ -134,6 +151,7 @@ export function PendingMedia({
         </div>
       )}
       </div>
+      {audioDialog}
     </Section>
   )
 }

@@ -4,16 +4,29 @@ import { formatMoney } from '../../lib/format'
 import { BROWSE_NAV_STATE } from '../../lib/browseSequence'
 import { useLongPress } from '../../lib/useLongPress'
 import { CheckIcon, PhotoIcon, StackIcon, WarningIcon } from '../../components/icons'
+import type { CardMode, CardPhotoFormat } from '../settings/prefs'
 
-/** Tile da visualização em grade — capa, nome, tipo, preço e estoque. */
+export interface CardDisplay {
+  mode: CardMode
+  photoFormat: CardPhotoFormat
+  /** Só no modo "foto": exibe o nome sobre a imagem ao passar o mouse (sempre visível no toque). */
+  hoverName: boolean
+}
+
+const DEFAULT_DISPLAY: CardDisplay = { mode: 'full', photoFormat: 'square', hoverName: false }
+
+/** Tile da visualização em grade — capa, nome, tipo, preço e estoque, conforme o modo escolhido em Configurações. */
 export function ProductCard({
   product,
   coverUrl,
+  display = DEFAULT_DISPLAY,
   selection,
   onLongPress,
 }: {
   product: StoreProduct
   coverUrl?: string
+  /** Preferências de Configurações → Exibição; a página lê uma vez e repassa a todos os cartões. */
+  display?: CardDisplay
   /** Modo seleção: o toque marca/desmarca em vez de abrir a ficha. */
   selection?: { selected: boolean; onToggle: () => void }
   /** Toque longo fora do modo seleção liga a seleção já marcando este item. */
@@ -42,7 +55,11 @@ export function ProductCard({
     >
       {/* `@container`: o selo de lote mede a fonte pela largura do PRÓPRIO cartão (`cqw`),
           com piso e teto, para ficar proporcional à foto em qualquer densidade de grade. */}
-      <div className="@container relative flex aspect-square w-full items-center justify-center bg-stone-900">
+      <div
+        className={`@container relative flex w-full items-center justify-center bg-stone-900 ${
+          display.photoFormat === 'portrait' ? 'aspect-[3/4]' : 'aspect-square'
+        }`}
+      >
         {coverUrl ? (
           <img src={coverUrl} alt={product.name} loading="lazy" draggable={false} className="h-full w-full object-cover" />
         ) : (
@@ -68,23 +85,34 @@ export function ProductCard({
             <StackIcon className="h-3 w-3 text-stone-300" />
           </span>
         )}
-      </div>
-      <div className="flex flex-1 flex-col gap-1 p-2">
-        <span className="truncate text-sm text-stone-100">{product.name}</span>
-        <span className="truncate text-xs text-stone-500">
-          {ITEM_KIND_LABELS[product.kind]}
-          {product.minerals?.[0]?.name ? ` · ${product.minerals[0].name}` : ''}
-        </span>
-        <span className="mt-auto flex items-center justify-between pt-1 text-xs">
-          <span className="text-stone-200">{formatMoney(product.sale_price)}</span>
-          <span
-            className={`inline-flex items-center gap-1 ${outOfStock ? 'text-red-400' : lowStock ? 'text-amber-500' : 'text-stone-500'}`}
-          >
-            {lowStock && <WarningIcon className="h-3 w-3" />}
-            {product.stock_quantity} un.
+        {display.mode === 'photo' && display.hoverName && (
+          <span className="absolute inset-x-0 bottom-0 truncate bg-black/65 px-2 py-1 text-xs text-white mouse:opacity-0 mouse:group-hover:opacity-100">
+            {product.name}
           </span>
-        </span>
+        )}
       </div>
+      {display.mode !== 'photo' && (
+        <div className="flex flex-1 flex-col gap-1 p-2">
+          <span className="truncate text-sm text-stone-100">{product.name}</span>
+          {display.mode === 'full' && (
+            <>
+              <span className="truncate text-xs text-stone-500">
+                {ITEM_KIND_LABELS[product.kind]}
+                {product.minerals?.[0]?.name ? ` · ${product.minerals[0].name}` : ''}
+              </span>
+              <span className="mt-auto flex items-center justify-between pt-1 text-xs">
+                <span className="text-stone-200">{formatMoney(product.sale_price)}</span>
+                <span
+                  className={`inline-flex items-center gap-1 ${outOfStock ? 'text-red-400' : lowStock ? 'text-amber-500' : 'text-stone-500'}`}
+                >
+                  {lowStock && <WarningIcon className="h-3 w-3" />}
+                  {product.stock_quantity} un.
+                </span>
+              </span>
+            </>
+          )}
+        </div>
+      )}
     </Link>
   )
 }

@@ -1,9 +1,22 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import { useConfirm } from '../../components/DialogProvider'
 import { useToast } from '../../components/ToastProvider'
 import { EmptyState } from '../../components/EmptyState'
-import { ChevronDownIcon, ChevronRightIcon, DownloadIcon, PlusIcon, ScaleIcon, TrashIcon, WarningIcon } from '../../components/icons'
+import {
+  CashIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  ListBulletIcon,
+  PlusIcon,
+  ScaleIcon,
+  StockInIcon,
+  StockOutIcon,
+  TrashIcon,
+  WarningIcon,
+  type IconProps,
+} from '../../components/icons'
 import { formatDate, formatMoney } from '../../lib/format'
 import { downloadCsv } from '../products/export/csv'
 import { TABLE_WRAP, TBODY_ROW, TD, TFOOT_ROW, TH, THEAD_ROW } from '../documents/documentTable'
@@ -38,10 +51,21 @@ const KIND_STYLE: Record<FiscalEvent['kind'], string> = {
   adjustment: 'bg-amber-900/40 text-amber-300',
 }
 
+type KindFilter = 'all' | FiscalEvent['kind']
+
+/** Filtro das linhas de movimento: só ícones, o rótulo vai em `title`/`aria-label`. */
+const KIND_FILTERS: { value: KindFilter; label: string; Icon: (p: IconProps) => ReactElement; active: string }[] = [
+  { value: 'all', label: 'Todos os movimentos', Icon: ListBulletIcon, active: 'bg-stone-600 text-stone-100' },
+  { value: 'entry', label: 'Somente entradas', Icon: StockInIcon, active: 'bg-emerald-900/60 text-emerald-300' },
+  { value: 'sale', label: 'Somente vendas', Icon: CashIcon, active: 'bg-sky-900/60 text-sky-300' },
+  { value: 'adjustment', label: 'Somente baixas', Icon: StockOutIcon, active: 'bg-amber-900/60 text-amber-300' },
+]
+
 export function FiscalStockPage() {
   const confirm = useConfirm()
   const toast = useToast()
   const [view, setView] = useState<'material' | 'lines'>('material')
+  const [kindFilter, setKindFilter] = useState<KindFilter>('all')
   const [preset, setPreset] = useState<FiscalPeriodPreset>('year')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
@@ -120,6 +144,12 @@ export function FiscalStockPage() {
     downloadCsv(`estoque-fiscal_${stamp}.csv`, inventoryCsv(rows))
   }
 
+  // O filtro vale só para a lista de movimentos; saldos e totais da tabela continuam somando tudo.
+  const visibleDetail = useMemo(
+    () => (detail ?? []).filter((ev) => kindFilter === 'all' || ev.kind === kindFilter),
+    [detail, kindFilter],
+  )
+
   const totals = fiscalTotals(rows)
   const issues = qualityIssues(quality)
 
@@ -184,17 +214,48 @@ export function FiscalStockPage() {
           </button>
         ))}
         {preset === 'custom' && (
-          <div className="flex items-end gap-2">
-            <label className="block">
-              <span className="block text-xs text-stone-400">De</span>
-              <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="input" />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <label className="flex items-center gap-2 text-sm text-stone-400">
+              <span>De</span>
+              <input
+                type="date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="input h-8 min-h-0 w-40 py-0"
+              />
             </label>
-            <label className="block">
-              <span className="block text-xs text-stone-400">Até</span>
-              <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="input" />
+            <label className="flex items-center gap-2 text-sm text-stone-400">
+              <span>Até</span>
+              <input
+                type="date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="input h-8 min-h-0 w-40 py-0"
+              />
             </label>
           </div>
         )}
+        <div
+          role="group"
+          aria-label="Filtrar movimentos dos materiais"
+          className="ml-auto inline-flex gap-0.5 rounded-lg border border-stone-700 bg-stone-800 p-0.5"
+        >
+          {KIND_FILTERS.map(({ value, label, Icon, active }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setKindFilter(value)}
+              title={label}
+              aria-label={label}
+              aria-pressed={kindFilter === value}
+              className={`inline-flex h-7 w-8 items-center justify-center rounded-md text-base transition ${
+                kindFilter === value ? active : 'text-stone-400 hover:bg-stone-700 hover:text-stone-200'
+              }`}
+            >
+              <Icon />
+            </button>
+          ))}
+        </div>
       </div>
 
       {issues.length > 0 && (
@@ -278,9 +339,12 @@ export function FiscalStockPage() {
                         <td colSpan={8} className="px-4 py-3">
                           {detail == null && <p className="text-sm text-stone-500">Carregando…</p>}
                           {detail != null && detail.length === 0 && <p className="text-sm text-stone-500">Nenhum movimento no período.</p>}
-                          {detail != null && detail.length > 0 && (
+                          {detail != null && detail.length > 0 && visibleDetail.length === 0 && (
+                            <p className="text-sm text-stone-500">Nenhum movimento deste tipo no período.</p>
+                          )}
+                          {detail != null && visibleDetail.length > 0 && (
                             <ul className="divide-y divide-stone-800 text-sm">
-                              {detail.map((ev, i) => (
+                              {visibleDetail.map((ev, i) => (
                                 <li key={`${ev.kind}-${ev.entity_id}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
                                   <span className="w-20 shrink-0 text-xs text-stone-500">{formatDate(ev.event_date)}</span>
                                   <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${KIND_STYLE[ev.kind]}`}>{KIND_LABELS[ev.kind]}</span>

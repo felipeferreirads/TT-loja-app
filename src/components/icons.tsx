@@ -1538,6 +1538,26 @@ export function HashIcon(props: IconProps) {
 
 // ─── Ícones só da loja (não existem no catálogo pessoal) ───
 
+/** Entrada de estoque (seta para baixo, para dentro da bandeja). */
+export function StockInIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 3v11M7.5 9.5 12 14l4.5-4.5" />
+      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </svg>
+  )
+}
+
+/** Baixa de estoque (seta para cima, para fora da bandeja). */
+export function StockOutIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 14V3M7.5 7.5 12 3l4.5 4.5" />
+      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </svg>
+  )
+}
+
 export function CalculatorIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

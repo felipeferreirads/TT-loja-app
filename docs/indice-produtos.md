@@ -37,6 +37,11 @@ estoque, etiquetas, exportação para e-commerce. Regras de arquitetura
   sufixo, geração de sufixos, resumo e rateio do custo do lote entre as peças
   (a última absorve o arredondamento). Peça = produto completo; esgotado =
   `stock_quantity <= 0`.
+- `productCosts.ts`, `totalCost.ts` (+ teste), `ProductCostsSection.tsx` — custos
+  adicionais por unidade (`store_product_costs`, 0047), gravados na hora. Custo
+  total = `cost_price` + adicionais; alimenta margem, colunas "Custos adicionais"
+  e "Custo total" e a sugestão de preço. O custo da venda é gravado pelo banco em
+  `store_sale_items.unit_cost` e é o que as Estatísticas usam.
 - `skuPrefixes.ts` — SKU sugerido sem botão: espécie customizada > gema > tipo
   > padrão fixo; próximo número livre pelo maior SKU já gravado com o prefixo.
 - `importFromCollection.ts` — "Importar da coleção": lê `specimens` e satélites

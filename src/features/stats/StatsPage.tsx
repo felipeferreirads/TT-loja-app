@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ITEM_KIND_LABELS, type StoreItemKind } from '../../types/db'
 import { fetchSaleItemStats, type SaleItemStat } from './api'
 import { fetchSales } from '../sales/api'
@@ -9,6 +9,8 @@ import type { StoreSale } from '../../types/db'
 import { formatMoney } from '../../lib/format'
 import { presetRange, previousRange, isWithinRange, customRange, STATS_PRESET_LABELS, type StatsPreset, type DateRange } from '../../lib/statsPeriod'
 import { BarChart } from '../../components/BarChart'
+import { OptionChip } from '../../components/StatsBar'
+import { ItemStatsTab } from './ItemStatsTab'
 import { SortableHeader } from '../../components/SortableHeader'
 import { EmptyState } from '../../components/EmptyState'
 import { CalculatorIcon, CashIcon, ChartIcon, PackageIcon } from '../../components/icons'
@@ -161,6 +163,24 @@ function trendOf(current: number, previous: number | undefined): number | undefi
 type KindSortField = 'revenue' | 'margin' | 'netMargin'
 
 export function StatsPage() {
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('aba') === 'itens' ? 'items' : 'sales'
+
+  return (
+    <div>
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-bold text-stone-100">Estatísticas</h1>
+        <div className="flex gap-2">
+          <OptionChip active={tab === 'sales'} onClick={() => setParams({}, { replace: true })} label="Vendas" title="Estatísticas de vendas" />
+          <OptionChip active={tab === 'items'} onClick={() => setParams({ aba: 'itens' }, { replace: true })} label="Itens" title="Estatísticas dos itens em estoque" />
+        </div>
+      </header>
+      {tab === 'sales' ? <SalesStatsTab /> : <ItemStatsTab />}
+    </div>
+  )
+}
+
+function SalesStatsTab() {
   const [sales, setSales] = useState<StoreSale[]>([])
   const [items, setItems] = useState<SaleItemStat[]>([])
   const [pricing, setPricing] = useState<PricingParams | null>(null)
@@ -225,10 +245,6 @@ export function StatsPage() {
 
   return (
     <div>
-      <header className="mb-4">
-        <h1 className="text-xl font-bold text-stone-100">Estatísticas</h1>
-      </header>
-
       <div className="mb-6 flex flex-wrap items-center gap-2">
         {(Object.keys(STATS_PRESET_LABELS) as StatsPreset[]).map((p) => (
           <button

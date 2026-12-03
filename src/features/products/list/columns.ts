@@ -14,6 +14,7 @@ import { correctedCost } from '../costFx'
 import { CUT_TYPE_OPTIONS, GEM_SHAPE_OPTIONS } from '../form/gemFields'
 import { MET_CATEGORIES, MET_SHOCK, MET_WEATHERING } from '../form/meteoriteFields'
 import { visibleCrystalFeatures } from '../crystalFeatures'
+import { extraCost, totalCost } from '../totalCost'
 
 export type ColumnGroup =
   | 'identificacao'
@@ -88,10 +89,11 @@ const yesNo = (v: boolean | null | undefined) => (v ? 'Sim' : 'Não')
 const num = (v: number | null | undefined, digits = 2) =>
   v == null ? '' : v.toLocaleString('pt-BR', { maximumFractionDigits: digits })
 
-/** Margem bruta (%) sobre o preço de venda — só com custo e preço > 0. */
+/** Margem bruta (%) sobre o preço de venda, pelo custo total — só com custo e preço > 0. */
 export function marginPct(p: StoreProduct): number | null {
-  if (!p.cost_price || !p.sale_price) return null
-  return ((p.sale_price - p.cost_price) / p.sale_price) * 100
+  const cost = totalCost(p)
+  if (!cost || !p.sale_price) return null
+  return ((p.sale_price - cost) / p.sale_price) * 100
 }
 
 /** Espécie exibida: 1º mineral da amostra, senão o texto livre `species_or_type`. */
@@ -231,6 +233,30 @@ export const LIST_COLUMNS: ColumnDef[] = [
       return c == null ? '' : formatMoney(c)
     },
     sort: (p, ctx) => correctedCost(p, ctx.fxRate ?? null) ?? -Infinity,
+  },
+  {
+    key: 'custos_adicionais',
+    label: 'Custos adicionais',
+    group: 'comercial',
+    width: 130,
+    numeric: true,
+    text: (p) => {
+      const v = extraCost(p.costs)
+      return v == null ? '' : formatMoney(v)
+    },
+    sort: (p) => extraCost(p.costs) ?? -Infinity,
+  },
+  {
+    key: 'custo_total',
+    label: 'Custo total',
+    group: 'comercial',
+    width: 130,
+    numeric: true,
+    text: (p) => {
+      const v = totalCost(p)
+      return v == null ? '' : formatMoney(v)
+    },
+    sort: (p) => totalCost(p) ?? -Infinity,
   },
   {
     key: 'margem',

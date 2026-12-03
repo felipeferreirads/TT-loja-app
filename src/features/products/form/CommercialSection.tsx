@@ -35,6 +35,7 @@ export function CommercialSection({
   set,
   onSkuChange,
   pricing,
+  extraCost,
   subPrefixOptions,
   manualSubPrefixId,
   onManualSubPrefixChange,
@@ -44,6 +45,8 @@ export function CommercialSection({
   /** SKU tem setter próprio (em vez de `set('sku')`): editar à mão desliga a sugestão automática (ver `ProductPage.tsx`). */
   onSkuChange: (v: string) => void
   pricing: PricingParams | null
+  /** Soma dos custos adicionais por unidade (0047), somada ao custo na sugestão de preço. */
+  extraCost: number
   /** Prefixos "por espécie" cadastrados em Empresa pro tipo atual (inclui os que também valem pra gema) — vazio esconde o seletor. */
   subPrefixOptions: StoreSkuPrefix[]
   /** id da linha escolhida à mão, ou null = detectar pelo nome digitado no mineral/fóssil. */
@@ -63,7 +66,7 @@ export function CommercialSection({
   const [enabledKinds] = useEnabledKinds()
   const corrected = correctedCost({ cost_price: toNumber(draft.cost_price), cost_usd: usdShown }, todayRate)
   const hasCorrection = corrected != null && corrected > cost
-  const costForSuggestion = hasCorrection && useCorrected ? corrected : cost
+  const costForSuggestion = (hasCorrection && useCorrected ? corrected : cost) + extraCost
   const suggested = pricing && costForSuggestion > 0 ? priceFromCost(costForSuggestion, pricing) : null
 
   return (
@@ -233,7 +236,7 @@ export function CommercialSection({
       {suggested && (
         <div className="space-y-2 rounded-lg bg-stone-950 p-3 text-sm">
           <p className="text-xs text-stone-500">
-            Sugestão da calculadora{hasCorrection && useCorrected ? ` sobre o custo corrigido (${formatMoney(costForSuggestion)})` : ''} (
+            Sugestão da calculadora{hasCorrection && useCorrected ? ` sobre o custo corrigido (${formatMoney(costForSuggestion)})` : ''}{extraCost > 0 ? ', com os custos adicionais' : ''} (
             <Link to="/precificacao" className="text-amber-500 hover:underline">
               ajustar parâmetros
             </Link>

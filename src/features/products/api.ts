@@ -26,7 +26,7 @@ import type {
 // sem ida extra ao servidor. Diferente de fossil_species (buscado à parte),
 // minerals é pequeno o bastante (poucas linhas por produto) pra ir junto.
 const PRODUCT_SELECT =
-  '*, qr_aliases:store_product_qr_aliases(id, product_id, created_at), minerals:store_product_minerals(*), rocks:store_product_rocks(*), product_categories:store_product_categories(category_id)'
+  '*, qr_aliases:store_product_qr_aliases(id, product_id, created_at), minerals:store_product_minerals(*), rocks:store_product_rocks(*), product_categories:store_product_categories(category_id), costs:store_product_costs(amount)'
 
 /** Normaliza as listas embutidas do SELECT (inclui as categorias, 0042, como `category_ids`). */
 function normalizeProduct(p: Record<string, unknown>): StoreProduct {
@@ -36,6 +36,7 @@ function normalizeProduct(p: Record<string, unknown>): StoreProduct {
     qr_aliases: (rest.qr_aliases as unknown[]) ?? [],
     minerals: (rest.minerals as unknown[]) ?? [],
     rocks: (rest.rocks as unknown[]) ?? [],
+    costs: (rest.costs as unknown[]) ?? [],
     category_ids: (product_categories ?? []).map((c) => c.category_id),
   } as unknown as StoreProduct
 }

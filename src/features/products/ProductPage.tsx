@@ -32,6 +32,8 @@ import { fetchSkuPrefixes, suggestSku } from './skuPrefixes'
 import { LotItemsSection } from './LotItemsSection'
 import { nextLotSuffix } from './lots'
 import { ProductStockHistorySection } from './ProductStockHistorySection'
+import { ProductCostsSection } from './ProductCostsSection'
+import { extraCost, fetchProductCosts, productCostsKey } from './productCosts'
 import { ProductMediaGallery } from './ProductMediaGallery'
 import { ProductYoutubeGallery } from './ProductYoutubeGallery'
 import { fetchPricingSettings } from '../pricing/api'
@@ -132,6 +134,7 @@ function ProductPageContent() {
   const [categoryIds, setCategoryIds] = useState<string[]>([])
   const [savedCategoryIds, setSavedCategoryIds] = useState<string[]>([])
   const { data: suppliersFull = [] } = useQuery({ queryKey: SUPPLIERS_WITH_STOREFRONTS_KEY, queryFn: fetchSuppliersWithStorefronts })
+  const { data: productCosts } = useQuery({ queryKey: productCostsKey(id ?? ''), queryFn: () => fetchProductCosts(id!), enabled: !isNew && !!id })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Guardado à parte do draft (que só tem strings) pra alimentar o
@@ -477,6 +480,7 @@ function ProductPageContent() {
             set={set}
             onSkuChange={setSku}
             pricing={pricing}
+            extraCost={extraCost(productCosts) ?? 0}
             subPrefixOptions={isNew ? subPrefixOptions : []}
             manualSubPrefixId={manualSubPrefixId}
             onManualSubPrefixChange={setManualSubPrefixId}
@@ -502,6 +506,8 @@ function ProductPageContent() {
         </div>
 
         <div className="space-y-4">
+          {!isNew && id && <ProductCostsSection productId={id} acquisitionCost={draft.cost_price ? Number(draft.cost_price) : null} />}
+
           {!isNew && id && <ProductStockHistorySection productId={id} onStockChanged={refreshStock} />}
 
           <AcquisitionSection draft={draft} setMany={setMany} provenance={provenance} onProvenanceChange={setProvenance} />

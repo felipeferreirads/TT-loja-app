@@ -171,6 +171,9 @@ Tabela COMPARTILHADA `documents` (catálogo 0203 + loja 0038): a loja lista
   natOp, data de saída, forma de pagamento, complemento do fornecedor pelos dados
   do emitente). O editor de linhas e o formulário seguem o catálogo (botão
   "Ratear", aviso de chave de acesso repetida, `findDocumentByNfeKey`).
+- `costs.ts` (+ teste) — CÓPIA do catálogo: custos da compra em linhas
+  (`document_costs`, 0212 do catálogo). `DocumentCostsEditor.tsx` é o editor e a
+  tabela, igual ao do catálogo sem i18n.
 - `itemUnits.ts` (+ teste) — lista de unidades, apelidos do XML, conversão de
   massa para kg e valores de destino. CÓPIA idêntica da do catálogo; o
   `nfeXml.ts` usa `normalizeUnit`.
@@ -232,6 +235,10 @@ das entradas até a data final.
   `lib/pricing.ts` — calculadora (custo → preço por forma de pagamento; preço →
   líquido), parâmetros em `store_pricing_settings` e opções nomeadas em
   `store_pricing_presets`.
+- `features/stats/ItemStatsTab.tsx` + `itemStats.ts` (`.test.ts`) — aba "Itens" (`/estatisticas?aba=itens`):
+  estoque, valor, peso, países e cadastro pendente, só produtos em estoque. Custo,
+  preço e peso são por unidade × quantidade; lote e peças não somam em dobro
+  (`lib/lotExclusions.ts`).
 - `features/stats/StatsPage.tsx`, `api.ts` + `lib/statsPeriod.ts` +
   `components/BarChart.tsx` — estatísticas financeiras (ticket médio, mais
   vendidos, margem e lucro líquido, faturamento mensal, comparação com o período

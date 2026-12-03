@@ -5,6 +5,7 @@
 import { Fragment, type ReactNode, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { DocumentCostsTable } from './DocumentCostsEditor'
 import { amountDifference, documentAmountsTotal, sumByCurrency, sumItemPrices } from './totals'
 import { countryName, formatDate, formatMoney } from '../../lib/format'
 import { useAlert, useConfirm } from '../../components/DialogProvider'
@@ -33,6 +34,7 @@ import {
   fetchDocumentFiles,
   fetchDocumentPayments,
   fetchDocumentItems,
+  fetchDocumentCosts,
   fetchProductsForDocument,
   filesOfPayment,
   linkProductsToDocument,
@@ -89,6 +91,7 @@ function DocumentDetail() {
     enabled: !!id,
   })
 
+  const { data: costs } = useQuery({ queryKey: ['document-costs', id], queryFn: () => fetchDocumentCosts(id!), enabled: !!id })
   const { data: nfeItems } = useQuery({
     queryKey: ['document-items', id],
     queryFn: () => fetchDocumentItems(id!),
@@ -194,14 +197,24 @@ function DocumentDetail() {
           <h2 className="section-title mb-2 flex items-center gap-1.5">
             <CurrencyCircleIcon className="h-3.5 w-3.5" /> {'Valores da compra'}
           </h2>
-          <InfoGrid
-            items={[
-              ['Valor dos produtos', d.goods_amount != null ? money(d.goods_amount, cur) : null],
-              ['Frete', d.freight_amount != null ? money(d.freight_amount, cur) : null],
-              ['Impostos e taxas', d.fees_amount != null ? money(d.fees_amount, cur) : null],
-              ['Valor total', <span className="font-semibold text-amber-400">{money(amountsTotal, cur)}</span>],
-            ]}
-          />
+          {costs && costs.length > 0 ? (
+            <>
+              <DocumentCostsTable costs={costs} />
+              <p className="mt-2 text-right text-sm text-stone-300">
+                <span className="text-stone-400">{'Valor total'}:</span>{' '}
+                <span className="font-semibold text-amber-400">{money(amountsTotal, cur)}</span>
+              </p>
+            </>
+          ) : (
+            <InfoGrid
+              items={[
+                ['Valor dos produtos', d.goods_amount != null ? money(d.goods_amount, cur) : null],
+                ['Frete', d.freight_amount != null ? money(d.freight_amount, cur) : null],
+                ['Impostos e taxas', d.fees_amount != null ? money(d.fees_amount, cur) : null],
+                ['Valor total', <span className="font-semibold text-amber-400">{money(amountsTotal, cur)}</span>],
+              ]}
+            />
+          )}
           {checks.length > 0 && (
             <ul className="mt-3 space-y-1 rounded-lg bg-stone-900/60 px-3 py-2 text-sm">
               {checks.map((c) => {

@@ -21,7 +21,9 @@ import type {
   DocumentPayment,
   DocumentSection,
   StoreProduct,
+  DocumentCost,
 } from '../../types/db'
+import type { DocumentCostInput } from './costs'
 
 // Caminhos no bucket "documents": {ownerId}/{ano}/{documentId}/... — mesmo
 // padrão do catálogo. O primeiro segmento (ownerId) é exigido pela política de Storage.
@@ -358,6 +360,39 @@ export function legacyPaymentFields(
     payment_date: first.payment_date,
     payment_amount: first.currency === 'BRL' ? first.amount : null,
     payment_method: first.method,
+  }
+}
+
+// ------------------------------------------------------------------
+// document_costs (0212) — custos da compra em linhas.
+// ------------------------------------------------------------------
+
+export async function fetchDocumentCosts(documentId: string): Promise<DocumentCost[]> {
+  const { data, error } = await supabase
+    .from('document_costs')
+    .select('*')
+    .eq('document_id', documentId)
+    .order('sort_order')
+    .order('created_at')
+  if (error) throw new Error(`Falha ao carregar os custos: ${error.message}`)
+  return data
+}
+
+/** Grava a lista completa (posição = `sort_order`): remove as que saíram e insere/atualiza as demais. */
+export async function saveDocumentCosts(documentId: string, rows: DocumentCostInput[]): Promise<void> {
+  const { data: current, error: readError } = await supabase.from('document_costs').select('id').eq('document_id', documentId)
+  if (readError) throw new Error(`Falha ao salvar os custos: ${readError.message}`)
+  const keep = new Set(rows.map((r) => r.id))
+  const removed = (current ?? []).map((r) => r.id as string).filter((id) => !keep.has(id))
+  if (removed.length > 0) {
+    const { error } = await supabase.from('document_costs').delete().in('id', removed)
+    if (error) throw new Error(`Falha ao salvar os custos: ${error.message}`)
+  }
+  if (rows.length > 0) {
+    const { error } = await supabase
+      .from('document_costs')
+      .upsert(rows.map((r, i) => ({ ...r, document_id: documentId, sort_order: i })), { onConflict: 'id' })
+    if (error) throw new Error(`Falha ao salvar os custos: ${error.message}`)
   }
 }
 

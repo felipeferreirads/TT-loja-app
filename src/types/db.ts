@@ -23,6 +23,22 @@ export const ITEM_KIND_LABELS: Record<StoreItemKind, string> = {
   other: 'Outros',
 }
 
+export type StoreProductCostCategory = 'preparation' | 'lapidary' | 'base' | 'packaging' | 'certificate' | 'transport' | 'other'
+
+/** Gasto depois da compra (`store_product_costs`, 0047), com valor por unidade em R$. */
+export interface StoreProductCost {
+  id: string
+  owner_id: string
+  product_id: string
+  category: StoreProductCostCategory
+  description: string | null
+  amount: number
+  cost_date: string
+  supplier_id: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface StoreProduct {
   id: string
   owner_id: string
@@ -155,6 +171,8 @@ export interface StoreProduct {
 
   /** Categorias (0042) — ids de `store_categories`, embutidos no SELECT da lista (`store_product_categories`). */
   category_ids?: string[]
+  /** Custos adicionais por unidade (0047), embutidos no SELECT da lista. */
+  costs?: Pick<StoreProductCost, 'amount'>[]
 
   /** Taxonomia de fóssil MULTI-ESPÉCIE — ver `store_product_fossil_species`;
    *  o produto pode ser um lote com várias espécies. Não vem no SELECT de
@@ -599,6 +617,24 @@ export interface DocumentPayment {
  * Linha de produto da nota fiscal (0204) — quadro "Dados dos produtos" do
  * DANFE. Substitui o item único `documents.item_*`. Preenchida à mão ou pelo XML.
  */
+export type DocumentCostCategory = 'goods' | 'freight' | 'insurance' | 'tax' | 'fee' | 'service' | 'discount' | 'other'
+
+/** Linha de custo da compra (`document_costs`, 0212). Desconto é gravado positivo. */
+export interface DocumentCost {
+  id: string
+  owner_id: string
+  document_id: string
+  sort_order: number
+  category: DocumentCostCategory
+  description: string | null
+  amount: number | null
+  currency: string
+  exchange_rate: number | null
+  in_product_cost: boolean
+  created_at: string
+  updated_at: string
+}
+
 export interface DocumentItem {
   id: string
   owner_id: string
@@ -795,6 +831,8 @@ export interface StoreSaleItem {
   product_id: string | null
   quantity: number
   unit_price: number
+  /** Custo total da unidade no momento da venda (0047). */
+  unit_cost: number | null
   created_at: string
 }
 

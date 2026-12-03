@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { maskCnpjInput, maskCpfCnpjInput } from '../../lib/brMask'
-import type { CustomsDeclarationType, Document, DocumentFile, DocumentFileSection, DocumentSection, StoreProduct } from '../../types/db'
+import type { CustomsDeclarationType, DocumentCostCategory, Document, DocumentFile, DocumentFileSection, DocumentSection, StoreProduct } from '../../types/db'
 import { useAlert, useConfirm } from '../../components/DialogProvider'
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PackageIcon, GridViewIcon, ListViewIcon, DocumentIcon, CurrencyCircleIcon, TruckIcon, StackIcon, TagIcon, TrashIcon, PlusIcon, LinkIcon, RefreshIcon, CloseIcon } from '../../components/icons'
 import { useUserId } from '../auth/AuthProvider'
@@ -42,6 +42,8 @@ import {
   fetchDocumentFiles,
   fetchDocumentPayments,
   fetchDocumentItems,
+  fetchDocumentCosts,
+  saveDocumentCosts,
   saveDocumentItems,
   readDocumentXml,
   fetchProductsForDocument,
@@ -59,6 +61,8 @@ import {
   type DocumentInput,
 } from './api'
 import { PAYMENT_CURRENCIES, documentAmountsTotal, sumByCurrency } from './totals'
+import { DocumentCostsEditor } from './DocumentCostsEditor'
+import { allocatableBrl, costInputs, costRowFrom, costRowsFromSummary, newCostRow, summarizeCosts, type CostRow } from './costs'
 import { DocumentItemsEditor, digitsOnly, itemInputs, itemRowFilled, itemRowFrom, type ItemRow } from './DocumentItemsEditor'
 import { isNfeXml, nfeAmounts, parseNfeXml, type NfeData } from './nfeXml'
 
@@ -95,10 +99,6 @@ interface FormState {
   supplier_id: string
   supplier_storefront_id: string
   document_date: string
-  goods_amount: string
-  freight_amount: string
-  fees_amount: string
-  amounts_currency: string
   issue_date: string
   notes: string
   general_notes: string
@@ -150,10 +150,6 @@ const EMPTY: FormState = {
   supplier_storefront_id: '',
   issue_date: '',
   document_date: '',
-  goods_amount: '',
-  freight_amount: '',
-  fees_amount: '',
-  amounts_currency: 'BRL',
   notes: '',
   general_notes: '',
   nfe_number: '',
@@ -221,10 +217,6 @@ function fromDocument(d: Document): FormState {
     supplier_storefront_id: d.supplier_storefront_id ?? '',
     issue_date: d.issue_date ?? '',
     document_date: d.document_date ?? '',
-    goods_amount: d.goods_amount?.toString() ?? '',
-    freight_amount: d.freight_amount?.toString() ?? '',
-    fees_amount: d.fees_amount?.toString() ?? '',
-    amounts_currency: d.amounts_currency || 'BRL',
     notes: d.notes ?? '',
     general_notes: d.general_notes ?? '',
     nfe_number: d.nfe_number ?? '',
@@ -306,6 +298,8 @@ function DocumentForm() {
   const [payments, setPayments] = useState<PaymentRow[]>([])
   // Linhas de produto da NF-e (0204) — gravadas no Salvar, como os comprovantes.
   const [items, setItems] = useState<ItemRow[]>([])
+  // Linhas de custo da compra (0212), gravadas no Salvar.
+  const [costs, setCosts] = useState<CostRow[]>(() => (id ? [] : costRowsFromSummary(null)))
   const [xmlBusy, setXmlBusy] = useState(false)
   // Arquivos escolhidos para comprovantes AINDA NÃO gravados (chave = id da linha), enviados ao salvar.
   const [pendingPaymentFiles, setPendingPaymentFiles] = useState<Record<string, { file: File; caption: string }[]>>({})
@@ -343,6 +337,16 @@ function DocumentForm() {
     queryFn: () => fetchDocumentItems(id!),
     enabled: isEdit,
   })
+  const { data: savedCosts } = useQuery({
+    queryKey: ['document-costs', id],
+    queryFn: () => fetchDocumentCosts(id!),
+    enabled: isEdit,
+  })
+  // Documento sem linhas gravadas: as linhas saem do resumo do próprio documento.
+  useEffect(() => {
+    if (savedCosts && existing) setCosts(savedCosts.length > 0 ? savedCosts.map(costRowFrom) : costRowsFromSummary(existing))
+  }, [savedCosts, existing])
+  const costsReady = !isEdit || (!!existing && savedCosts !== undefined)
   useEffect(() => {
     if (savedItems) setItems(savedItems.map((i) => itemRowFrom(i)))
   }, [savedItems])
@@ -668,13 +672,16 @@ function DocumentForm() {
       const match = (suppliers ?? []).find((s) => s.tax_id && s.tax_id.replace(/\D/g, '') === d.issuerTaxId)
       if (match) patch.supplier_id = match.id
     }
-    if (!f.goods_amount.trim() && !f.freight_amount.trim() && !f.fees_amount.trim()) {
+    if (!costs.some((c) => c.amount.trim())) {
       const a = nfeAmounts(d)
-      if (a.goods != null || a.freight != null || a.fees != null) {
-        patch.goods_amount = a.goods?.toString() ?? ''
-        patch.freight_amount = a.freight?.toString() ?? ''
-        patch.fees_amount = a.fees?.toString() ?? ''
-        patch.amounts_currency = 'BRL'
+      const lines = [
+        ...(a.goods != null ? [newCostRow('goods', a.goods)] : []),
+        ...(a.freight != null ? [newCostRow('freight', a.freight)] : []),
+        ...(a.fees != null ? [newCostRow('tax', a.fees)] : []),
+      ]
+      if (lines.length > 0) {
+        // Linhas só com descrição continuam: o XML substitui apenas as vazias.
+        setCosts([...lines, ...costs.filter((c) => c.description.trim())])
         changed = true
       }
     }
@@ -737,6 +744,13 @@ function DocumentForm() {
     e.preventDefault()
     setError(null)
     setBusy(true)
+    const costLines = costInputs(costs)
+    const summary = summarizeCosts(costLines)
+    if (!costsReady || !summary) {
+      setError(!costsReady ? 'Erro ao salvar.' : 'Informe o câmbio das linhas em moeda estrangeira para calcular o total.')
+      setBusy(false)
+      return
+    }
     try {
       const input: DocumentInput = {
         has_nfe: f.has_nfe,
@@ -750,10 +764,7 @@ function DocumentForm() {
         supplier_storefront_id: (f.supplier_id && f.supplier_storefront_id) || null,
         issue_date: f.has_nfe ? f.issue_date || null : null,
         document_date: f.document_date || null,
-        goods_amount: num(f.goods_amount),
-        freight_amount: num(f.freight_amount),
-        fees_amount: num(f.fees_amount),
-        amounts_currency: f.amounts_currency || 'BRL',
+        ...summary,
         notes: txt(f.notes),
         general_notes: txt(f.general_notes),
         nfe_number: f.has_nfe ? txt(f.nfe_number) : null,
@@ -801,6 +812,8 @@ function DocumentForm() {
         if (linkedNew) await linkProductsToDocument(targetId, [...pendingProductIds])
       }
       if (alsoInCollection !== (existing?.in_collection ?? false)) await setDocumentInCollection(targetId!, alsoInCollection)
+      await saveDocumentCosts(targetId!, costLines)
+      queryClient.invalidateQueries({ queryKey: ['document-costs', targetId] })
       // Comprovantes: só mexe na tabela com a seção ligada (desligar não apaga os registros).
       if (f.has_payment) await saveDocumentPayments(targetId!, paymentInputs)
       // Linhas da nota: só com a seção NF-e ligada (desligar não apaga as linhas gravadas).
@@ -850,29 +863,25 @@ function DocumentForm() {
     }
   }
 
-  const amountsTotal = documentAmountsTotal({
-    goods_amount: num(f.goods_amount),
-    freight_amount: num(f.freight_amount),
-    fees_amount: num(f.fees_amount),
-  })
-  // Importação ligada, valores da compra vazios e câmbio informado: oferece
-  // copiar os valores declarados, convertidos para R$ (não preenche sozinho).
-  const declaredAmounts = useMemo((): Partial<FormState> | null => {
-    if (!f.has_import || amountsTotal != null) return null
+  const costSummary = summarizeCosts(costInputs(costs))
+  const amountsTotal = costSummary ? documentAmountsTotal(costSummary) : null
+  // Importação ligada, custos sem valor e câmbio informado: oferece copiar os
+  // valores declarados (não preenche sozinho).
+  const declaredCosts = useMemo((): CostRow[] | null => {
+    if (!f.has_import || costs.some((c) => c.amount.trim())) return null
     const rate = num(f.exchange_rate)
     const goods = num(f.goods_usd)
     const freight = num(f.freight_usd)
     const taxes = num(f.taxes_brl)
     if (goods == null && freight == null && taxes == null) return null
     if ((goods != null || freight != null) && (rate == null || !(rate > 0))) return null
-    const brl = (v: number | null) => (v == null ? '' : (Math.round(v * rate! * 100) / 100).toString())
-    return {
-      goods_amount: brl(goods),
-      freight_amount: brl(freight),
-      fees_amount: taxes == null ? '' : taxes.toString(),
-      amounts_currency: 'BRL',
-    }
-  }, [f.has_import, amountsTotal, f.exchange_rate, f.goods_usd, f.freight_usd, f.taxes_brl])
+    const usd = (category: DocumentCostCategory, amount: number) => ({ ...newCostRow(category, amount, 'USD'), exchange_rate: String(rate) })
+    return [
+      ...(goods != null ? [usd('goods', goods)] : []),
+      ...(freight != null ? [usd('freight', freight)] : []),
+      ...(taxes != null ? [newCostRow('tax', taxes)] : []),
+    ]
+  }, [f.has_import, costs, f.exchange_rate, f.goods_usd, f.freight_usd, f.taxes_brl])
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -959,33 +968,16 @@ function DocumentForm() {
 
       <Section title={'Valores da compra'} icon={<CurrencyCircleIcon />}>
         <p className="text-xs text-stone-500">{'Valores reais da compra, independentes da nota fiscal e da declaração de importação. O total é a soma dos três valores.'}</p>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={'Valor dos produtos'}>
-            <input inputMode="decimal" value={f.goods_amount} onChange={(e) => set({ goods_amount: e.target.value })} className="input" />
-          </Field>
-          <Field label={'Frete'}>
-            <input inputMode="decimal" value={f.freight_amount} onChange={(e) => set({ freight_amount: e.target.value })} className="input" />
-          </Field>
-          <Field label={'Impostos e taxas'}>
-            <input inputMode="decimal" value={f.fees_amount} onChange={(e) => set({ fees_amount: e.target.value })} className="input" />
-          </Field>
-          <Field label={'Moeda'}>
-            <OptionSelect
-              value={f.amounts_currency}
-              ariaLabel={'Moeda'}
-              options={PAYMENT_CURRENCIES.map((c) => ({ value: c, label: c }))}
-              onChange={(v) => set({ amounts_currency: v })}
-            />
-          </Field>
-        </div>
+        <DocumentCostsEditor rows={costs} onChange={setCosts} />
         {amountsTotal != null && (
           <p className="text-sm text-stone-300">
             <span className="text-stone-400">{'Valor total'}:</span>{' '}
-            <span className="font-semibold text-amber-400">{formatMoney(amountsTotal, f.amounts_currency)}</span>
+            <span className="font-semibold text-amber-400">{formatMoney(amountsTotal, costSummary!.amounts_currency)}</span>
           </p>
         )}
-        {declaredAmounts && (
-          <button type="button" onClick={() => set(declaredAmounts)} className="link text-sm">
+        {!costSummary && <p className="text-sm text-amber-500">{'Informe o câmbio das linhas em moeda estrangeira para calcular o total.'}</p>}
+        {declaredCosts && (
+          <button type="button" onClick={() => setCosts(declaredCosts)} className="link text-sm">
             {'Preencher com os valores declarados na importação, convertidos para R$'}
           </button>
         )}
@@ -1065,7 +1057,7 @@ function DocumentForm() {
           <DocumentItemsEditor
             rows={items}
             onChange={setItems}
-            allocatable={f.amounts_currency === 'BRL' ? (num(f.freight_amount) ?? 0) + (num(f.fees_amount) ?? 0) : null}
+            allocatable={allocatableBrl(costInputs(costs))}
           />
           <Field label={'Valor atribuído à peça (R$)'}>
             <input

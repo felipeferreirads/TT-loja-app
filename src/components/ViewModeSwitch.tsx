@@ -25,6 +25,8 @@ interface Props<T extends string> {
    * aparece em qualquer largura.
    */
   collapsibleOnMobile?: boolean
+  /** Recolhe em qualquer largura: só o botão do modo atual, com a lista ao tocar. */
+  collapsible?: boolean
 }
 
 /**
@@ -33,7 +35,10 @@ interface Props<T extends string> {
  * arquivo é idêntico). Mesma altura dos demais controles da barra (`h-8` no
  * celular, `sm:h-7` no desktop).
  */
-export function ViewModeSwitch<T extends string>({ modes, value, onChange, label, className = '', collapsibleOnMobile = false }: Props<T>) {
+export function ViewModeSwitch<T extends string>({ modes, value, onChange, label, className = '', collapsibleOnMobile = false, collapsible = false }: Props<T>) {
+  if (collapsible) {
+    return <CollapsedViewModeSwitch modes={modes} value={value} onChange={onChange} label={label} className={className} always />
+  }
   const segmented = (
     <div
       role="group"
@@ -69,15 +74,15 @@ export function ViewModeSwitch<T extends string>({ modes, value, onChange, label
   )
 }
 
-/** Versão recolhida (celular): botão com o modo atual + lista de ícones em portal. */
-function CollapsedViewModeSwitch<T extends string>({ modes, value, onChange, label, className }: Omit<Props<T>, 'collapsibleOnMobile'>) {
+/** Versão recolhida (celular ou `collapsible`): botão com o modo atual + lista de ícones em portal. */
+function CollapsedViewModeSwitch<T extends string>({ modes, value, onChange, label, className, always = false }: Omit<Props<T>, 'collapsibleOnMobile' | 'collapsible'> & { always?: boolean }) {
   const [open, setOpen] = useState(false)
   const { boxRef, menuRef, menuRect } = usePortalDropdown(open, () => setOpen(false))
   const current = modes.find((m) => m.value === value) ?? modes[0]
   if (!current) return null
   const triggerLabel = label ? `${label}: ${current.label}` : current.label
   return (
-    <div ref={boxRef} className={`relative shrink-0 sm:hidden ${className ?? ''}`}>
+    <div ref={boxRef} className={`relative shrink-0 ${always ? '' : 'sm:hidden'} ${className ?? ''}`}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -85,7 +90,7 @@ function CollapsedViewModeSwitch<T extends string>({ modes, value, onChange, lab
         aria-label={triggerLabel}
         aria-haspopup="true"
         aria-expanded={open}
-        className={`inline-flex h-8 items-center gap-1 rounded-full bg-stone-800 pr-2 pl-2.5 text-sm transition ${
+        className={`inline-flex h-8 items-center gap-1 rounded-full bg-stone-800 pr-2 pl-2.5 text-sm transition sm:h-7 ${
           open ? 'text-amber-400' : 'text-stone-200 hover:bg-stone-700'
         }`}
       >

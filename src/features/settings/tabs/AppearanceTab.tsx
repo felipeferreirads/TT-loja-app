@@ -45,12 +45,15 @@ export function AppearanceTab() {
       labels={{
         title: 'Tema do app',
         description: 'Cor, modo claro ou escuro e fundo. A escolha vale para este dispositivo.',
-        full: 'Tema completo',
-        neutral: 'Fundo neutro',
-        warm: 'Fundo quente',
+        modeTitle: 'Modo',
+        backgroundTitle: 'Fundo',
+        familyTitle: 'Cor',
+        full: 'Do tema',
+        neutral: 'Neutro',
+        warm: 'Quente',
         dark: 'Escuro',
         light: 'Claro',
-        followSystem: 'Seguir o tema do sistema',
+        system: 'Sistema',
         followSystemDescription:
           'Usa o modo claro ou escuro do aparelho e acompanha a troca automática. A cor escolhida é mantida.',
       }}

@@ -19,7 +19,7 @@ export function SettingCard({
   children?: ReactNode
 }) {
   return (
-    <div className="rounded-xl border border-stone-800 bg-stone-900/80 p-4">
+    <div className="rounded-xl border border-stone-800 bg-stone-900/80 px-4 py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-stone-100">{label}</p>
@@ -37,13 +37,13 @@ export function ToggleTrack({ checked }: { checked: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+      className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
         checked ? 'bg-amber-600' : 'bg-stone-700'
       }`}
     >
       <span
-        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-          checked ? 'translate-x-6' : 'translate-x-1'
+        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+          checked ? 'translate-x-[18px]' : 'translate-x-[3px]'
         }`}
       />
     </span>
@@ -63,7 +63,7 @@ export function CheckboxCard({
   onChange: (checked: boolean) => void
   label: ReactNode
   description?: ReactNode
-  /** Variante aninhada (sub-opção de um toggle já ligado): borda mais discreta. */
+  /** Variante aninhada (sub-opção dentro de outro card): sem borda, fundo rebaixado. */
   compact?: boolean
   /** Opção que depende de outra desligada: esmaecida e sem resposta ao clique/teclado. */
   disabled?: boolean
@@ -81,14 +81,16 @@ export function CheckboxCard({
           onChange(!checked)
         }
       }}
-      className={`flex items-start justify-between gap-3 border border-stone-800 text-sm ${
+      className={`flex items-start justify-between gap-3 text-sm ${
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
       } ${
-        compact ? 'rounded-lg bg-stone-900/60 px-4 py-3' : 'rounded-xl bg-stone-900/80 p-4'
+        compact
+          ? 'rounded-lg bg-stone-950/30 px-3 py-2.5'
+          : 'rounded-xl border border-stone-800 bg-stone-900/80 px-4 py-3.5'
       }`}
     >
       <span className="min-w-0">
-        <span className="font-semibold text-stone-100">{label}</span>
+        <span className={compact ? 'font-medium text-stone-200' : 'font-semibold text-stone-100'}>{label}</span>
         {description && <span className="mt-1 block text-xs leading-relaxed text-stone-500">{description}</span>}
       </span>
       <ToggleTrack checked={checked} />
@@ -149,35 +151,98 @@ export function SecurityCard({
   )
 }
 
-/** Grade de botões mutuamente exclusivos (o padrão de escolha do diálogo). */
+/**
+ * Escolha única entre poucas opções: controle segmentado do tamanho do
+ * conteúdo (quebra de linha quando não cabe). A opção ativa ganha o tom de
+ * destaque discreto, sem preenchimento sólido. `columns` é mantido por
+ * compatibilidade com os chamadores e não afeta mais o desenho.
+ *
+ * `separatorAfter`: separa as opções até esse valor (inclusive) das demais
+ * com um filete — vertical quando cabem lado a lado (≥ 640px), horizontal
+ * abaixo disso, com o primeiro bloco sozinho em cima. Ex.: "Automático"
+ * antes das escolhas manuais.
+ */
 export function OptionGroup<T extends string | boolean>({
   options,
   value,
   onChange,
-  columns = 2,
+  separatorAfter,
 }: {
   options: { value: T; label: ReactNode }[]
   value: T
   onChange: (value: T) => void
   columns?: 2 | 3 | 4
+  separatorAfter?: T
+}) {
+  const renderOption = (option: { value: T; label: ReactNode }) => {
+    const active = value === option.value
+    return (
+      <button
+        key={String(option.value)}
+        type="button"
+        onClick={() => onChange(option.value)}
+        aria-pressed={active}
+        className={`rounded-md px-3 py-1 text-[13px] transition-colors ${
+          active
+            ? 'bg-amber-600/15 font-medium text-amber-400 ring-1 ring-amber-600/40'
+            : 'bg-transparent text-stone-400 hover:bg-stone-800 hover:text-stone-200'
+        }`}
+      >
+        {option.label}
+      </button>
+    )
+  }
+  const frame = 'inline-flex max-w-full rounded-lg bg-stone-950/40 p-1 ring-1 ring-stone-800'
+  const split = separatorAfter === undefined ? -1 : options.findIndex((o) => o.value === separatorAfter)
+  if (split < 0 || split === options.length - 1) {
+    return <div className={`${frame} flex-wrap gap-1`}>{options.map(renderOption)}</div>
+  }
+  return (
+    <div className={`${frame} flex-col gap-1 sm:flex-row sm:items-center`}>
+      <div className="flex flex-wrap gap-1">{options.slice(0, split + 1).map(renderOption)}</div>
+      <span aria-hidden="true" className="mx-1 h-px bg-stone-800 sm:mx-0.5 sm:h-5 sm:w-px" />
+      <div className="flex flex-wrap gap-1">{options.slice(split + 1).map(renderOption)}</div>
+    </div>
+  )
+}
+
+/**
+ * Escolha múltipla entre poucas opções: mesmo desenho do `OptionGroup`, mas
+ * cada opção liga e desliga sozinha. `onToggle` recebe o novo estado; quem
+ * chama decide se recusa (ex.: nunca deixar todas desmarcadas).
+ */
+export function OptionToggleGroup<T extends string>({
+  options,
+  selected,
+  onToggle,
+}: {
+  options: { value: T; label: ReactNode }[]
+  selected: readonly T[]
+  onToggle: (value: T, checked: boolean) => void
 }) {
   return (
-    <div className={`grid gap-2 ${columns === 4 ? 'grid-cols-4' : columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-      {options.map((option) => (
-        <button
-          key={String(option.value)}
-          type="button"
-          onClick={() => onChange(option.value)}
-          aria-pressed={value === option.value}
-          className={`rounded-lg px-3 py-2 text-sm transition ${
-            value === option.value
-              ? 'bg-amber-600 text-white'
-              : 'bg-stone-800 text-stone-300 hover:bg-stone-700'
-          }`}
-        >
-          {option.label}
-        </button>
-      ))}
+    <div className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-stone-950/40 p-1 ring-1 ring-stone-800">
+      {options.map((option) => {
+        const active = selected.includes(option.value)
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onToggle(option.value, !active)}
+            aria-pressed={active}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-[13px] transition-colors ${
+              active
+                ? 'bg-amber-600/15 font-medium text-amber-400 ring-1 ring-amber-600/40'
+                : 'bg-transparent text-stone-400 hover:bg-stone-800 hover:text-stone-200'
+            }`}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={active ? '' : 'opacity-0'}>
+              <path d="M5 12l5 5L20 7" />
+            </svg>
+            {option.label}
+          </button>
+        )
+      })}
     </div>
   )
 }

@@ -115,9 +115,10 @@ export function ListToolbar({ summary, sort, activeFilters, onClearFilters, quic
               filtersOpen || activeFilters > 0 ? 'bg-amber-600 text-white' : 'bg-stone-800 text-stone-300 hover:bg-stone-700'
             }`}
             title="Filtros"
+            aria-label="Filtros"
           >
             <FilterIcon className="text-base" />
-            Filtros
+            <span className="hidden sm:inline [html[data-touch-ui]_&]:hidden">Filtros</span>
             {activeFilters > 0 && <span className="ml-0.5 rounded-full bg-white/25 px-1.5 text-xs">{activeFilters}</span>}
           </button>
           {trailing}

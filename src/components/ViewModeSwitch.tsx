@@ -19,10 +19,11 @@ interface Props<T extends string> {
   label?: string
   className?: string
   /**
-   * No celular (abaixo de `sm`), mostra só um botão com o ícone do modo atual;
-   * ao tocar, as opções (só ícones) abrem em uma lista logo abaixo. No desktop
-   * continua o seletor em segmentos. Sem esta prop, o seletor em segmentos
-   * aparece em qualquer largura.
+   * No celular (abaixo de `sm`) e em aparelho de toque de qualquer largura
+   * (tablet, `<html data-touch-ui>`), mostra só um botão com o ícone do modo
+   * atual; ao tocar, as opções (só ícones) abrem em uma lista logo abaixo. No
+   * desktop com mouse continua o seletor em segmentos. Sem esta prop, o seletor
+   * em segmentos aparece em qualquer largura.
    */
   collapsibleOnMobile?: boolean
   /** Recolhe em qualquer largura: só o botão do modo atual, com a lista ao tocar. */
@@ -43,7 +44,7 @@ export function ViewModeSwitch<T extends string>({ modes, value, onChange, label
     <div
       role="group"
       aria-label={label}
-      className={`${collapsibleOnMobile ? 'hidden sm:inline-flex' : 'inline-flex'} h-8 shrink-0 items-center gap-0.5 rounded-full bg-stone-800 p-0.5 sm:h-7 ${className}`}
+      className={`${collapsibleOnMobile ? 'hidden sm:inline-flex [html[data-touch-ui]_&]:hidden' : 'inline-flex'} h-8 shrink-0 items-center gap-0.5 rounded-full bg-stone-800 p-0.5 sm:h-7 ${className}`}
     >
       {modes.map((m) => {
         const active = value === m.value
@@ -74,7 +75,7 @@ export function ViewModeSwitch<T extends string>({ modes, value, onChange, label
   )
 }
 
-/** Versão recolhida (celular ou `collapsible`): botão com o modo atual + lista de ícones em portal. */
+/** Versão recolhida (celular, tablet ou `collapsible`): botão com o modo atual + lista de ícones em portal. */
 function CollapsedViewModeSwitch<T extends string>({ modes, value, onChange, label, className, always = false }: Omit<Props<T>, 'collapsibleOnMobile' | 'collapsible'> & { always?: boolean }) {
   const [open, setOpen] = useState(false)
   const { boxRef, menuRef, menuRect } = usePortalDropdown(open, () => setOpen(false))
@@ -82,7 +83,7 @@ function CollapsedViewModeSwitch<T extends string>({ modes, value, onChange, lab
   if (!current) return null
   const triggerLabel = label ? `${label}: ${current.label}` : current.label
   return (
-    <div ref={boxRef} className={`relative shrink-0 ${always ? '' : 'sm:hidden'} ${className ?? ''}`}>
+    <div ref={boxRef} className={`relative shrink-0 ${always ? '' : 'sm:hidden [html[data-touch-ui]_&]:block'} ${className ?? ''}`}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

@@ -102,13 +102,14 @@ export function usePortalDropdown(open: boolean, close: () => void, gap = 4): Po
 
   // 2ª passada: a 1ª roda antes do painel existir no DOM (altura 0, sempre
   // "cabe embaixo"); assim que ele monta e `menuRef` tem altura real, remede
-  // — ainda em layout effect, então não pisca.
+  // — ainda em layout effect, então não pisca. Roda a cada render porque a
+  // altura muda com o conteúdo (lista filtrada ao digitar): aberto para cima,
+  // o painel precisa continuar encostado no gatilho.
   useLayoutEffect(() => {
     if (!open || !menuRect || !menuRef.current) return
     const next = compute()
     if (next && (Math.abs(next.top - menuRect.top) > 0.5 || Math.abs(next.left - menuRect.left) > 0.5)) setMenuRect(next)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, menuRect])
+  })
 
   return { boxRef, menuRef, menuRect }
 }

@@ -203,6 +203,7 @@ function DocumentsContent({ query }: { query: string }) {
         }}
         activeFilters={activeFilters}
         onClearFilters={clearFilters}
+        resultCount={filtered.length}
         chips={
           <>
             <FilterChip

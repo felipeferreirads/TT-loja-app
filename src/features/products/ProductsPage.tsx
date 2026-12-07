@@ -445,6 +445,7 @@ export function ProductsPage({ scope, title, above, emptyMessage, extraBulkActio
           }}
           activeFilters={activeFilters}
           onClearFilters={clearFilters}
+          resultCount={visible.length}
           trailing={
             <>
               {showSheet && (

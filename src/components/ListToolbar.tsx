@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { FilterIcon } from './icons'
 import { SortPill, type SortPillOption } from './SortPill'
 
@@ -7,7 +7,7 @@ import { SortPill, type SortPillOption } from './SortPill'
  * catálogo pessoal (mesmo padrão da barra da Coleção), com os textos fixos em
  * PT (a loja não tem i18n). Resumo à esquerda; "Limpar filtros", pílula de
  * ordenação e botão "Filtros" à direita; o botão abre um painel com chips que
- * abrem/fecham cada seção. No celular a ordenação vai para dentro do painel.
+ * abrem/fecham cada seção.
  */
 
 interface SortConfig {
@@ -25,6 +25,8 @@ interface Props {
   /** Quantidade de filtros em vigor (alimenta o contador do botão e o "Limpar"). */
   activeFilters: number
   onClearFilters: () => void
+  /** Itens que passam pela busca e pelos filtros (botão "Ver resultados"). */
+  resultCount: number
   /** Linha de filtros rápidos acima dos chips, opcional. */
   quickFilters?: ReactNode
   /** Fileira de `FilterChip`, uma por seção. */
@@ -74,25 +76,18 @@ export function FilterPill({ active, onClick, children }: { active: boolean; onC
 
 const clearLabel = (n: number) => `Limpar ${n} ${n === 1 ? 'filtro' : 'filtros'}`
 
-export function ListToolbar({ summary, sort, activeFilters, onClearFilters, quickFilters, chips, sections, trailing }: Props) {
+export function ListToolbar({ summary, sort, activeFilters, onClearFilters, resultCount, quickFilters, chips, sections, trailing }: Props) {
   const [filtersOpen, setFiltersOpen] = useState(false)
-
-  const sortPill = (extra: { fullWidth?: boolean } = {}) => (
-    <SortPill
-      options={sort.options}
-      value={sort.value}
-      dir={sort.dir}
-      onChangeField={sort.onChangeField}
-      onToggleDir={sort.onToggleDir}
-      sortByLabel="Ordenar por"
-      dirTitle={(dir) => `Ordem: ${dir} (clique para inverter)`}
-      dirAriaLabel={(dir) => `Inverter ordem. Atual: ${dir}`}
-      {...extra}
-    />
-  )
+  // Fecha o painel pelo botão do fim dele: sem o painel a página encolhe, então
+  // a barra é trazida de volta à vista para mostrar o começo dos resultados.
+  const rootRef = useRef<HTMLDivElement>(null)
+  const showResults = () => {
+    setFiltersOpen(false)
+    requestAnimationFrame(() => rootRef.current?.scrollIntoView({ block: 'nearest' }))
+  }
 
   return (
-    <div className="space-y-3">
+    <div ref={rootRef} className="scroll-mt-16 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1 text-sm text-stone-500">{summary}</div>
         <div className="ml-auto flex flex-wrap items-center gap-2 sm:flex-nowrap">
@@ -105,8 +100,16 @@ export function ListToolbar({ summary, sort, activeFilters, onClearFilters, quic
               {clearLabel(activeFilters)}
             </button>
           )}
-          {/* No celular a ordenação fica dentro do painel de Filtros. */}
-          <div className="hidden shrink-0 sm:block">{sortPill()}</div>
+          <SortPill
+            options={sort.options}
+            value={sort.value}
+            dir={sort.dir}
+            onChangeField={sort.onChangeField}
+            onToggleDir={sort.onToggleDir}
+            sortByLabel="Ordenar por"
+            dirTitle={(dir) => `Ordem: ${dir} (clique para inverter)`}
+            dirAriaLabel={(dir) => `Inverter ordem. Atual: ${dir}`}
+          />
           <button
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
@@ -145,16 +148,19 @@ export function ListToolbar({ summary, sort, activeFilters, onClearFilters, quic
             )}
           </div>
 
-          <div className="sm:hidden">
-            <span className="mb-1.5 block text-xs font-medium text-stone-400">Ordenar por</span>
-            {sortPill({ fullWidth: true })}
-          </div>
-
           {quickFilters}
 
           <div className="flex flex-wrap gap-2 border-t border-stone-800 pt-3">{chips}</div>
 
           {sections}
+
+          <button
+            type="button"
+            onClick={showResults}
+            className="btn-primary w-full sm:hidden [html[data-touch-ui]_&]:inline-flex"
+          >
+            Ver resultados ({resultCount})
+          </button>
         </div>
       )}
     </div>

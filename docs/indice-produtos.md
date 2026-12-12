@@ -52,6 +52,13 @@ estoque, etiquetas, exportação para e-commerce. Regras de arquitetura
   o espécime `is_sold = true`. Mapeia também US$/câmbio/bruto, fornecedor (com
   loja ou texto livre), tempo geológico e o tipo "Outro" (nome, subtipo,
   atributos). Campo sem coluna equivalente vai para o apêndice das notas.
+  **Lotes**: a peça fica em um app só, o lote existe nos dois. Peça de lote leva
+  `parent_id`/`lot_suffix`; o lote (e o de cima, se for sub-lote) é criado por
+  `ensureStoreLot` com o mesmo uuid, estoque 0, sem custo, peso, etiquetas QR e
+  vídeos, não publicado, e NÃO é marcado `is_sold` no catálogo. Depois disso o
+  lote deixa de aparecer em "Importar da coleção". Selecionar um lote que tem
+  peças faz o mesmo (entra só como agrupador); lote sem peças é importado como
+  item comum. Lote na lixeira da loja interrompe a importação da peça.
 - `certificates.ts` — certificados de autenticidade (bucket `store` do Supabase
   Storage, pasta `certificates/{produto}/{certificado}/`), sem miniatura de PDF.
 - `youtubeVideos.ts` — vídeos do YouTube (`store_product_youtube_videos`, soft

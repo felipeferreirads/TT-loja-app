@@ -514,6 +514,11 @@ insere `store_product_media` direto com `bucket: 'media'` e o MESMO
 R2) pro mecanismo completo. Vídeos do YouTube (link, não arquivo) continuam
 copiados sem custo nenhum — `addYoutubeVideo` direto, sempre foi assim.
 
+**Lotes**: a peça pertence a um app só, o lote existe nos dois. Importar uma
+peça de lote cria o lote na loja (sem estoque, custo nem peso) e liga a peça a
+ele; o lote continua na coleção. Selecionar um lote que tem peças também o cria
+só como agrupador. Ver `ensureStoreLot`.
+
 **Ao final, o specimen de origem é marcado `is_sold = true`** no catálogo
 pessoal (reaproveita o campo "ex-coleção" que já existia — não foi criada
 migration nova lá). Nunca é apagado. Reverter (trazer de volta pra coleção)

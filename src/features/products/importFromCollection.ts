@@ -1,7 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import type { SizeClass, StoreItemKind, StoreProductInput } from '../../types/db'
 import { rocksSectionApplies } from './form/rockFields'
-import { createProduct, addProductMineral, addProductRock, addFossilSpecies, linkQrAlias } from './api'
+import { createProduct, updateProduct, addProductMineral, addProductRock, addFossilSpecies, linkQrAlias } from './api'
 import { markProductsChanged } from './productsCache'
 import { addYoutubeVideo } from './youtubeVideos'
 import { fetchSkuPrefixes, suggestSku } from './skuPrefixes'
@@ -23,6 +23,11 @@ import { fetchSkuPrefixes, suggestSku } from './skuPrefixes'
 // MESMA chave, sem tabela de alias nem sincronização. O specimen original
 // nunca é apagado: fica marcado `is_sold = true` no catálogo (mesmo campo
 // que já existe pra "ex-coleção"), o que já o esconde da listagem padrão.
+//
+// Lotes: a peça pertence a um app só, o LOTE existe nos dois. Importar uma peça
+// de lote cria o lote na loja (mesmo uuid, sem estoque, custo nem peso) e liga a
+// peça a ele; o lote continua na coleção, sem `is_sold` (ver `ensureStoreLot`).
+// O mesmo vale quando o próprio lote é selecionado e tem peças.
 // ============================================================
 
 /** "other" = tipo "Outro" do catálogo (0182): nome, subtipo e atributos livres direto em `specimens`. */
@@ -170,6 +175,9 @@ interface CatalogSpecimenFull {
   id: string
   code_global: number | null
   parent_id: string | null
+  lot_suffix: string | null
+  is_lot_summary: boolean
+  deleted_at: string | null
   type: CatalogSpecimenType
   /** Tipo "Outro" (0182 do catálogo): nome, subtipo e atributos livres. Nulos nos demais tipos. */
   name?: string | null
@@ -351,7 +359,7 @@ export function catalogDisplayName(s: {
   return s.meteorite_details?.name || '(sem nome)'
 }
 
-const FULL_SELECT = `id, code_global, parent_id, type, name, subtype, custom_fields, origin_country, origin_state, origin, origin_short, treatment,
+const FULL_SELECT = `id, code_global, parent_id, lot_suffix, is_lot_summary, deleted_at, type, name, subtype, custom_fields, origin_country, origin_state, origin, origin_short, treatment,
   formation, weight_g, weight_ct, dimensions, size_class, is_micromount, quantity, notes,
   mineral_details(*),
   fossil_details(*),
@@ -533,7 +541,6 @@ function mapToProductInput(s: CatalogSpecimenFull, priv: CatalogSpecimenPrivate 
     metParentBody = md?.category === 'Impactito' ? null : (md?.parent_body ?? null)
   }
 
-  if (s.parent_id) extra.push(['Lote', 'peça filha de um lote no catálogo pessoal'])
   if (priv?.purchase_notes) extra.push(['Notas de compra', priv.purchase_notes])
 
   // Custo: o preço líquido (price_brl) tem prioridade; sem ele, o bruto. O par em
@@ -567,6 +574,8 @@ function mapToProductInput(s: CatalogSpecimenFull, priv: CatalogSpecimenPrivate 
     fossil_age: fd?.age ?? null,
     sale_price: 0,
     stock_quantity: s.quantity,
+    is_lot: s.is_lot_summary,
+    is_lot_summary: s.is_lot_summary,
     notes: joinNotes(s.notes, buildAppendix(extra)),
 
     origin_country: s.origin_country,
@@ -781,23 +790,10 @@ async function markSpecimenSold(specimenId: string): Promise<void> {
   if (error) throw new Error(`Produto criado, mas falhou ao marcar o espécime como indisponível na coleção: ${error.message}`)
 }
 
-/**
- * Importa um specimen da coleção pessoal como produto novo da loja. O
- * produto nasce com o MESMO id do specimen (mantém o vínculo/etiqueta QR sem
- * FK solta — ver comentário no topo do arquivo) e o specimen de origem é
- * marcado `is_sold = true` (nunca apagado — some da listagem padrão da
- * coleção, mas continua existindo e pode voltar a `is_sold = false` à mão se
- * um dia o dono decidir trazer o item de volta pra coleção).
- */
-export async function importSpecimenToStore(specimenId: string): Promise<void> {
-  const [specimen, priv] = await Promise.all([fetchCatalogSpecimen(specimenId), fetchCatalogPrivate(specimenId)])
-  const input = mapToProductInput(specimen, priv)
-
-  // SKU gerado com o mesmo autofill do formulário (tipo/espécie/gema →
-  // prefixo → próximo número) — busca os prefixos a cada chamada porque a
-  // importação em lote roda sequencialmente (ver ImportFromCollectionDialog)
-  // e cada item precisa enxergar o SKU do item anterior recém-criado pra
-  // não colidir número.
+/** SKU gerado com o mesmo autofill do formulário (tipo/espécie/gema → prefixo →
+ *  próximo número). Busca os prefixos a cada chamada porque a importação roda em
+ *  sequência e cada item precisa enxergar o SKU recém-criado pelo anterior. */
+async function nextImportSku(specimen: CatalogSpecimenFull, input: StoreProductInput): Promise<string> {
   const species =
     input.kind === 'mineral'
       ? specimen.specimen_minerals[0]?.name ?? null
@@ -805,7 +801,109 @@ export async function importSpecimenToStore(specimenId: string): Promise<void> {
         ? specimen.fossil_species[0]?.name ?? null
         : null
   const prefixes = await fetchSkuPrefixes()
-  input.sku = await suggestSku(input.kind as StoreItemKind, species, Boolean(input.is_gem), prefixes)
+  return suggestSku(input.kind as StoreItemKind, species, Boolean(input.is_gem), prefixes)
+}
+
+/**
+ * Garante na loja o lote de origem de uma peça e devolve o id dele (o mesmo da
+ * coleção). `null` quando o lote não existe mais lá. Sub-lote cria antes o lote
+ * de cima.
+ *
+ * O lote criado aqui só agrupa as peças: sem estoque (não é vendável) e sem
+ * custo nem peso, que ficam nas peças — o valor e o peso do lote na coleção
+ * incluem as peças que não vieram para a loja. Ele NÃO é marcado `is_sold`.
+ * Etiquetas QR e vídeos ficam só na coleção.
+ */
+async function ensureStoreLot(lotId: string, seen: Set<string>): Promise<string | null> {
+  if (seen.has(lotId)) return null // ciclo em dado antigo
+  seen.add(lotId)
+
+  const { data: existing, error } = await supabase
+    .from('store_products')
+    .select('id, is_lot, deleted_at')
+    .eq('id', lotId)
+    .maybeSingle()
+  if (error) throw new Error(`Falha ao procurar o lote na loja: ${error.message}`)
+  if (existing) {
+    if (existing.deleted_at) throw new Error('O lote desta peça está na lixeira da loja. Restaure o lote e importe novamente.')
+    // Lote importado inteiro antes, sem a marcação.
+    if (!existing.is_lot) await updateProduct(lotId, { is_lot: true, is_lot_summary: true })
+    return lotId
+  }
+
+  const [lot, priv] = await Promise.all([fetchCatalogSpecimen(lotId), fetchCatalogPrivate(lotId)])
+  if (lot.deleted_at) return null
+  const parentId = lot.parent_id ? await ensureStoreLot(lot.parent_id, seen) : null
+
+  const input = mapToProductInput(lot, priv)
+  // Lote sem espécie ou nome (comum: lote misto) é identificado pelo código.
+  if (input.name.startsWith('(sem ')) {
+    input.name = lot.code_global != null ? `Lote #${String(lot.code_global).padStart(6, '0')}` : 'Lote'
+  }
+  await createProduct({
+    ...input,
+    id: lot.id,
+    sku: await nextImportSku(lot, input),
+    parent_id: parentId,
+    lot_suffix: parentId ? lot.lot_suffix : null,
+    is_lot: true,
+    is_lot_summary: true,
+    stock_quantity: 0,
+    cost_price: null,
+    cost_usd: null,
+    cost_exchange_rate: null,
+    cost_exchange_rate_manual: false,
+    cost_gross_price: null,
+    cost_gross_usd: null,
+    weight_g: null,
+    weight_ct: null,
+    ecommerce_published: false,
+  })
+  await copyMinerals(lot.id, lot.specimen_minerals)
+  await copyRocks(lot.id, lot)
+  await copyFossilSpecies(lot.id, lot)
+  await copySpecimenMedia(lot.id, lot.id)
+  await copyProvenance(lot.id, priv)
+  if (priv?.supplier_id) await ensureSupplierInStore(priv.supplier_id)
+  return lot.id
+}
+
+async function hasLotPieces(specimenId: string): Promise<boolean> {
+  const { count, error } = await supabase
+    .from('specimens')
+    .select('id', { count: 'exact', head: true })
+    .eq('parent_id', specimenId)
+    .is('deleted_at', null)
+  if (error) throw new Error(`Falha ao conferir as peças do lote: ${error.message}`)
+  return (count ?? 0) > 0
+}
+
+/**
+ * Importa um specimen da coleção pessoal como produto novo da loja. O
+ * produto nasce com o MESMO id do specimen (mantém o vínculo/etiqueta QR sem
+ * FK solta — ver comentário no topo do arquivo) e o specimen de origem é
+ * marcado `is_sold = true` (nunca apagado — some da listagem padrão da
+ * coleção, mas continua existindo e pode voltar a `is_sold = false` à mão se
+ * um dia o dono decidir trazer o item de volta pra coleção). Peça de lote leva
+ * junto o vínculo com o lote (`ensureStoreLot`). Lote COM peças entra só como
+ * agrupador e continua na coleção; lote sem peças é um item como outro.
+ */
+export async function importSpecimenToStore(specimenId: string): Promise<void> {
+  // `ensureStoreLot` não repete o que já existe: tanto faz a ordem entre o lote
+  // e as peças dele na mesma seleção.
+  if (await hasLotPieces(specimenId)) {
+    await ensureStoreLot(specimenId, new Set())
+    return
+  }
+
+  const [specimen, priv] = await Promise.all([fetchCatalogSpecimen(specimenId), fetchCatalogPrivate(specimenId)])
+  const input = mapToProductInput(specimen, priv)
+
+  // O lote vem antes do SKU da peça: ele também consome um número.
+  const lotId = specimen.parent_id ? await ensureStoreLot(specimen.parent_id, new Set([specimen.id])) : null
+  input.parent_id = lotId
+  input.lot_suffix = lotId ? specimen.lot_suffix : null
+  input.sku = await nextImportSku(specimen, input)
 
   await createProduct({ ...input, id: specimen.id })
   await copyMinerals(specimen.id, specimen.specimen_minerals)

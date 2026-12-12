@@ -40,6 +40,36 @@ export function isSelectableGeoTime(node: Pick<GeoTimeNode, 'name_en'>): boolean
   return !UNSELECTABLE_GEO_TIME_EN.has(node.name_en)
 }
 
+export type GeoTimePosition = 'lower' | 'middle' | 'upper'
+
+/**
+ * Posição, dentro do período, das épocas de NOME PRÓPRIO — o nome não a diz
+ * ("Miaolingiano" é o Cambriano médio). As demais épocas já trazem a posição no
+ * nome ou são do Cenozoico, onde o indicador não se usa. Casa por `name_en`,
+ * a chave estável do nó. Cambriano e Siluriano seguem o uso corrente, não uma
+ * subdivisão oficial (o Siluriano não tem "médio").
+ */
+const EPOCH_POSITION = new Map<string, GeoTimePosition>([
+  ['Terreneuvian', 'lower'],
+  ['Cambrian Series 2', 'lower'],
+  ['Miaolingian', 'middle'],
+  ['Furongian', 'upper'],
+  ['Llandovery', 'lower'],
+  ['Wenlock', 'lower'],
+  ['Ludlow', 'upper'],
+  ['Pridoli', 'upper'],
+  ['Mississippian', 'lower'],
+  ['Pennsylvanian', 'upper'],
+  ['Cisuralian', 'lower'],
+  ['Guadalupian', 'middle'],
+  ['Lopingian', 'upper'],
+])
+
+/** Indicador de posição do nó, ou `null` quando o nome não precisa dele. Só para exibição. */
+export function geoTimePosition(node: Pick<GeoTimeNode, 'rank' | 'name_en'>): GeoTimePosition | null {
+  return node.rank === 'epoch' ? (EPOCH_POSITION.get(node.name_en) ?? null) : null
+}
+
 /** Filhos diretos de um nó (ou as raízes — Éons — quando parentId é null). */
 export function childrenOf<T extends GeoTimeNode>(all: T[], parentId: string | null): T[] {
   return all.filter((n) => n.parent_id === parentId)

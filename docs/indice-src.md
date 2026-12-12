@@ -146,7 +146,8 @@ detalhes e chamadores em `../../docs/indice-compartilhados.md`).
   texto livre e "cadastrar" (cópia do catálogo).
 - `features/suppliers/SuppliersPage.tsx`, `SupplierFormDialog.tsx`,
   `ContactFields.tsx`, `contactEntries.ts` — lista e cadastro (PF/PJ, vários
-  telefones e e-mails).
+  telefones e e-mails). A lista tem ordem por nome ou país e visualização em
+  lista ou grade, guardadas no dispositivo.
 
 ## Documentos (`features/documents/`)
 
@@ -156,7 +157,8 @@ Tabela COMPARTILHADA `documents` (catálogo 0203 + loja 0038): a loja lista
 - `DocumentsListPage.tsx`, `DocumentDetailPage.tsx`, `DocumentFormPage.tsx` —
   lista, ficha e formulário (NF-e, importação, pagamento, envio, comprovantes,
   titular, transportadora, arquivos por seção, produtos vinculados, venda
-  vinculada `store_sale_id`).
+  vinculada `store_sale_id`). A lista alterna entre tabela e grade de cartões
+  (`tt_loja_documents_view`).
 - `api.ts` — CRUD, arquivos (bucket `documents`), excluir (desliga `in_store`
   se o documento também é da Coleção).
 - `nfeXml.ts` (+ teste) — leitura do XML da NF-e para preencher o documento.
@@ -187,7 +189,8 @@ Tabela COMPARTILHADA `documents` (catálogo 0203 + loja 0038): a loja lista
   (`in_collection`), gravada à parte do `DocumentInput`. Desmarcar NÃO apaga
   vínculos (reaparecem se a marca voltar), ao contrário de excluir o documento.
 - `PickProductsDialog.tsx` — seletor de produtos (também usado por Categorias e
-  Lotes).
+  Lotes), com ordenação, lista ou grade e "Selecionar todos"
+  (`products/ProductPicker.tsx`).
 - `useDocumentFileUrl.ts` — URL assinada de arquivo do bucket `documents`.
 
 ## Estoque fiscal (`features/fiscalStock/`, rota `/estoque-fiscal`)
@@ -267,7 +270,9 @@ das entradas até a data final.
   URL), `SearchSelect`, `SuggestInput` (sugestões assíncronas),
   `CountrySelect`, `SubdivisionSelect`, `LocalitySearchInput` (Edge Function
   `geocode`), `Flag`, `ColorSwatchSelect`, `MultiTagSelect`, `TypeFilterPills`,
-  `SortControl`/`SortableHeader` (versões antigas), `BarChart`.
+  `SortControl`/`SortableHeader` (versões antigas), `BarChart`,
+  `PickerControls` (barra de ordenação e visualização dos seletores, "Selecionar
+  todos" e classes da grade de cartões).
 
 ## Bibliotecas (`lib/`)
 
@@ -287,7 +292,7 @@ das entradas até a data final.
 - Hooks: `useIsMobile`, `useMediaQuery` **[compartilhado]**, `useLocalToggle`,
   `useLocalString`/`useLocalChoice` (texto e escolha entre valores, mesmo
   broadcast na aba; só da loja),
-  `useLocalNumber` **[compartilhado]**, `usePersistedSort`
+  `useLocalNumber` **[compartilhado]**, `usePersistedSort`, `usePersistedView`
   **[compartilhado]**, `useOptimisticOrder` **[compartilhado]**,
   `useLongPress` (vibração ao disparar; bloqueia o menu nativo do Android com
   toque), `useRowSelection`, `useFileDrop`; `device.ts` **[compartilhado]**

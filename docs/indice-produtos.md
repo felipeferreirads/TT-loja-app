@@ -113,7 +113,14 @@ estoque, etiquetas, exportação para e-commerce. Regras de arquitetura
 - `SplitLotDialog.tsx` — divide o lote em N produtos (SKU sequencial).
 - `BulkPriceDialog.tsx` — preço em massa (valor único ou percentual).
 - `ImportFromCollectionDialog.tsx` — busca ou câmera (QR) para escolher os
-  espécimes; importa em fila e para no primeiro erro.
+  espécimes; importa em fila e para no primeiro erro. A busca ordena por
+  código, nome ou tipo (`tt_loja_import_sort`); sem grade, porque a lista leve
+  não traz foto.
+- `ProductPicker.tsx` — lista ou grade de produtos para escolher (vincular a
+  documento, lote ou categoria; copiar de outro produto), montada em blocos.
+  `useProductPickerPrefs` guarda visualização (`tt_loja_picker_view`) e ordem
+  (`tt_loja_picker_sort`); sem escolha gravada, a ordem segue a da lista de
+  Produtos, sem nunca alterá-la. Reusa `compareBy` de `list/productFilters.ts`.
 - `ScanPage.tsx` — leitor de QR (abre a ficha do produto lido).
 
 ## `form/` — seções do formulário

@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import type { GeologicalTime, GeologicalTimeRank } from '../types/db'
-import { ancestorChain, RANK_ORDER } from './geologicalTimeTree'
+import { ancestorChain, geoTimePosition, RANK_ORDER } from './geologicalTimeTree'
 
 // Tempo Geológico (escala ICS) — lado da loja, PT fixo. As funções puras da
 // árvore vêm de `geologicalTimeTree.ts` (compartilhado com o catálogo); aqui
@@ -26,8 +26,13 @@ export const RANK_LABEL: Record<GeologicalTimeRank, string> = {
   age: 'Estágio / Andar',
 }
 
-export function geoTimeName(node: Pick<GeologicalTime, 'name_pt' | 'name_en'>): string {
-  return node.name_pt || node.name_en
+const POSITION_LABEL = { lower: 'Inferior', middle: 'Médio', upper: 'Superior' }
+
+/** Nome de exibição: inclui a posição no período nas épocas de nome próprio ("Miaolingiano (Médio)"). */
+export function geoTimeName(node: Pick<GeologicalTime, 'rank' | 'name_pt' | 'name_en'>): string {
+  const position = geoTimePosition(node)
+  const name = node.name_pt || node.name_en
+  return position ? `${name} (${POSITION_LABEL[position]})` : name
 }
 
 /** 1 h de cache: é dado de referência que muda de tempos em tempos (mesma regra do catálogo). */

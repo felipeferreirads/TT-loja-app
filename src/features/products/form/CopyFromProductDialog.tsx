@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
-import { ITEM_KIND_LABELS, type StoreProduct } from '../../../types/db'
+import type { StoreProduct } from '../../../types/db'
 import { stripAccents } from '../../../lib/format'
-import { useCoverUrls, useProducts } from '../queries'
+import { useProducts } from '../queries'
+import { ProductPickerList, useProductPickerPrefs } from '../ProductPicker'
+import { PickerControls } from '../../../components/PickerControls'
 import { fetchFossilSpecies } from '../api'
-import { CheckIcon, CloseIcon, PhotoIcon, SearchIcon } from '../../../components/icons'
+import { CheckIcon, CloseIcon, SearchIcon } from '../../../components/icons'
 import { speciesOf } from '../list/columns'
 import { toDraft, type Draft } from './draft'
 import { mineralRowToDraft, type MineralRowDraft } from './MineralsInSampleSection'
@@ -89,7 +91,8 @@ export function CopyFromProductDialog({
   onClose: () => void
 }) {
   const products = useProducts().data ?? []
-  const covers = useCoverUrls().data ?? {}
+  const prefs = useProductPickerPrefs()
+  const { sortItems } = prefs
   const [query, setQuery] = useState('')
   const [source, setSource] = useState<StoreProduct | null>(null)
   const [groups, setGroups] = useState<Set<string>>(() => new Set(DEFAULT_ON))
@@ -97,11 +100,12 @@ export function CopyFromProductDialog({
 
   const results = useMemo(() => {
     const q = stripAccents(query.trim())
-    return products
-      .filter((p) => p.id !== currentId)
-      .filter((p) => !q || [p.name, p.sku, speciesOf(p), p.origin].some((v) => v && stripAccents(v).includes(q)))
-      .slice(0, 50)
-  }, [products, query, currentId])
+    return sortItems(
+      products
+        .filter((p) => p.id !== currentId)
+        .filter((p) => !q || [p.name, p.sku, speciesOf(p), p.origin].some((v) => v && stripAccents(v).includes(q))),
+    )
+  }, [products, query, currentId, sortItems])
 
   const toggle = (k: string) =>
     setGroups((prev) => {
@@ -145,7 +149,7 @@ export function CopyFromProductDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="copy-title"
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-xl bg-stone-900"
+        className="flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-xl bg-stone-900"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-stone-800 p-5 pb-4">
@@ -160,9 +164,9 @@ export function CopyFromProductDialog({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          {!source ? (
-            <div className="space-y-3">
+        {!source ? (
+          <>
+            <div className="space-y-2 px-5 pt-4 pb-3">
               <label className="relative block">
                 <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-500" />
                 <input
@@ -173,26 +177,19 @@ export function CopyFromProductDialog({
                   className="input pl-9"
                 />
               </label>
-              <ul className="divide-y divide-stone-800 overflow-hidden rounded-lg border border-stone-800">
-                {results.length === 0 && <li className="px-3 py-4 text-center text-sm text-stone-500">Nenhum produto encontrado.</li>}
-                {results.map((p) => (
-                  <li key={p.id}>
-                    <button type="button" onClick={() => setSource(p)} className="flex w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-stone-800">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-stone-950">
-                        {covers[p.id] ? <img src={covers[p.id]} alt="" className="h-full w-full object-cover" /> : <PhotoIcon className="text-stone-700" />}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm text-stone-100">{p.name}</span>
-                        <span className="block truncate text-xs text-stone-500">
-                          {[ITEM_KIND_LABELS[p.kind], speciesOf(p), p.sku].filter(Boolean).join(' · ')}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <PickerControls {...prefs.controls} />
             </div>
-          ) : (
+            <ProductPickerList
+              items={results}
+              view={prefs.view}
+              resetKey={`${query}|${prefs.controls.field}|${prefs.controls.dir}`}
+              onPick={setSource}
+              className="min-h-0 flex-1 overflow-y-auto px-5 pb-4"
+              empty={<p className="px-3 py-4 text-center text-sm text-stone-500">Nenhum produto encontrado.</p>}
+            />
+          </>
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto p-5">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 rounded-lg bg-stone-950 px-3 py-2 text-sm">
                 <span className="min-w-0 truncate text-stone-200">{source.name}</span>
@@ -228,8 +225,8 @@ export function CopyFromProductDialog({
                   })}
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="flex justify-end gap-2 border-t border-stone-800 p-4">
           <button type="button" onClick={onClose} className="btn-secondary">

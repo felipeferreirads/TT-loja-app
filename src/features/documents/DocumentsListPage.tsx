@@ -12,6 +12,8 @@ import { OptionSelect } from '../../components/OptionSelect'
 import { FilterPill, FilterSection, ListToolbar, useFilterSections } from '../../components/ListToolbar'
 import { SearchField } from '../../components/SearchField'
 import { usePersistedSort, type SortDirection } from '../../lib/usePersistedSort'
+import { usePersistedView } from '../../lib/usePersistedView'
+import { CARD_CLASS, CARD_GRID_CLASS, PICKER_VIEWS, PickerViewSwitch } from '../../components/PickerControls'
 import type { DocumentSection } from '../../types/db'
 import {
   DOCUMENT_SECTION_LABELS,
@@ -81,6 +83,8 @@ function DocumentsContent({ query }: { query: string }) {
   // Ordenação: preferência do dispositivo, fora dos filtros (mesmo critério da Coleção).
   // Padrão: data, mais recente primeiro.
   const sort = usePersistedSort<SortKey>('tt_loja_documents_sort', SORT_KEYS, { field: 'date', dir: 'desc' }, defaultDir)
+
+  const [view, setView] = usePersistedView('tt_loja_documents_view', PICKER_VIEWS, 'list')
 
   // Filtros (não persistem): ano/período, seções, fornecedor e vínculo com itens.
   const [year, setYear] = useState<number | 'all'>('all')
@@ -185,9 +189,14 @@ function DocumentsContent({ query }: { query: string }) {
     <div className="space-y-3">
       <ListToolbar
         summary={
-          narrowed
-            ? `${filtered.length} de ${documents.length} documentos`
-            : (documents.length === 1 ? `${documents.length} documento` : `${documents.length} documentos`)
+          <span className="flex items-center gap-2">
+            <PickerViewSwitch view={view} onChange={setView} collapsibleOnMobile />
+            <span className="whitespace-nowrap">
+              {narrowed
+                ? `${filtered.length} de ${documents.length} documentos`
+                : documents.length === 1 ? '1 documento' : `${documents.length} documentos`}
+            </span>
+          </span>
         }
         sort={{
           options: SORT_KEYS.map((k) => ({
@@ -313,6 +322,25 @@ function DocumentsContent({ query }: { query: string }) {
 
       {filtered.length === 0 ? (
         <p className="py-8 text-center text-stone-500">{'Nenhum documento encontrado.'}</p>
+      ) : view !== 'list' ? (
+        <div className={CARD_GRID_CLASS[view]}>
+          {filtered.map((d) => {
+            const count = itemCounts?.get(d.id) ?? 0
+            return (
+              <Link key={d.id} to={`/documentos/${d.id}`} className={CARD_CLASS}>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="rounded bg-stone-800 px-1.5 py-0.5 text-xs text-amber-500">{documentBadge(d)}</span>
+                  <span className="text-xs text-stone-500">{formatDate(documentDate(d))}</span>
+                </span>
+                <span className="truncate font-mono text-xs text-stone-400">{documentNumber(d) || '—'}</span>
+                <span className="line-clamp-2 break-words text-stone-100">{d.supplier_name || '—'}</span>
+                {itemCounts && (
+                  <span className="mt-auto text-xs text-stone-500">{count === 1 ? '1 produto' : `${count} produtos`}</span>
+                )}
+              </Link>
+            )
+          })}
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-xl bg-stone-900">
           <table className="w-full text-sm">

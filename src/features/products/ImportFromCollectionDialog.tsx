@@ -8,12 +8,38 @@ import {
 } from './importFromCollection'
 import { barcodeDetectorCtor, openCameraStream, SCAN_INTERVAL_MS, setPreferredCameraId } from '../../lib/qrCamera'
 import { CloseIcon, QrCodeIcon, SearchIcon } from '../../components/icons'
+import { CheckboxMark } from '../../components/Checkbox'
+import { PickerControls } from '../../components/PickerControls'
+import { usePersistedSort } from '../../lib/usePersistedSort'
 
 const TYPE_LABELS: Record<ImportableSpecimen['type'], string> = {
   mineral: 'Mineral',
   fossil: 'Fóssil',
   meteorite: 'Meteorito',
   other: 'Outro',
+}
+
+type SortKey = 'code' | 'name' | 'type'
+const SORT_KEYS: readonly SortKey[] = ['code', 'name', 'type']
+const SORT_OPTIONS = [
+  { value: 'code', label: 'Código', ascLabel: 'menor primeiro', descLabel: 'maior primeiro' },
+  { value: 'name', label: 'Nome', ascLabel: 'A a Z', descLabel: 'Z a A' },
+  { value: 'type', label: 'Tipo', ascLabel: 'A a Z', descLabel: 'Z a A' },
+]
+const defaultDir = () => 'asc' as const
+
+const compareText = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true })
+
+/** Sem código fica sempre no fim, nas duas direções. */
+function sortSpecimens(list: ImportableSpecimen[], field: SortKey, dir: 'asc' | 'desc') {
+  const sign = dir === 'asc' ? 1 : -1
+  const byCode = (a: ImportableSpecimen, b: ImportableSpecimen) => (a.code_global ?? 0) - (b.code_global ?? 0)
+  return [...list].sort((a, b) => {
+    if (field === 'name') return sign * compareText(a.displayName, b.displayName)
+    if (field === 'type') return sign * compareText(TYPE_LABELS[a.type], TYPE_LABELS[b.type]) || byCode(a, b)
+    if ((a.code_global == null) !== (b.code_global == null)) return a.code_global == null ? 1 : -1
+    return sign * byCode(a, b)
+  })
 }
 
 type Mode = 'search' | 'scan'
@@ -43,6 +69,7 @@ export function ImportFromCollectionDialog({
   const [mode, setMode] = useState<Mode>('search')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
+  const sort = usePersistedSort<SortKey>('tt_loja_import_sort', SORT_KEYS, { field: 'code', dir: 'asc' }, defaultDir)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
 
@@ -68,13 +95,15 @@ export function ImportFromCollectionDialog({
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return specimens
-    return specimens.filter((s) =>
-      [s.displayName, s.origin, s.collectionName, s.code_global ? `#${s.code_global}` : null].some((v) =>
-        v?.toLowerCase().includes(q),
-      ),
-    )
-  }, [specimens, query])
+    const list = !q
+      ? specimens
+      : specimens.filter((s) =>
+          [s.displayName, s.origin, s.collectionName, s.code_global ? `#${s.code_global}` : null].some((v) =>
+            v?.toLowerCase().includes(q),
+          ),
+        )
+    return sortSpecimens(list, sort.field, sort.dir)
+  }, [specimens, query, sort.field, sort.dir])
 
   const toggle = (id: string) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
@@ -255,7 +284,7 @@ export function ImportFromCollectionDialog({
         </div>
 
         {mode === 'search' && (
-          <div className="border-b border-stone-800 p-3">
+          <div className="space-y-2 border-b border-stone-800 p-3">
             <div className="relative">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-500" />
               <input
@@ -267,6 +296,13 @@ export function ImportFromCollectionDialog({
                 disabled={busy}
               />
             </div>
+            <PickerControls
+              options={SORT_OPTIONS}
+              field={sort.field}
+              dir={sort.dir}
+              onChangeField={(field) => sort.changeField(field as SortKey)}
+              onToggleDir={sort.toggleDir}
+            />
           </div>
         )}
 
@@ -341,17 +377,16 @@ export function ImportFromCollectionDialog({
             )}
             {!loading &&
               visible.map((s) => (
-                <label
+                <button
                   key={s.id}
-                  className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-stone-800"
+                  type="button"
+                  role="checkbox"
+                  aria-checked={selected.includes(s.id)}
+                  onClick={() => toggle(s.id)}
+                  disabled={busy}
+                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-stone-800"
                 >
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(s.id)}
-                    onChange={() => toggle(s.id)}
-                    disabled={busy}
-                    className="accent-amber-600"
-                  />
+                  <CheckboxMark checked={selected.includes(s.id)} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm text-stone-100">{s.displayName}</span>
                     <span className="block truncate text-xs text-stone-500">
@@ -361,7 +396,7 @@ export function ImportFromCollectionDialog({
                       {s.origin ? ` · ${s.origin}` : ''}
                     </span>
                   </span>
-                </label>
+                </button>
               ))}
           </div>
         )}
